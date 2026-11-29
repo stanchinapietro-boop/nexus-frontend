@@ -63,7 +63,7 @@ type FlatPrefs = {
   dashboardWide: WidgetInstance[];
   dashboardSizes:WidgetFormats;
   widgetSettings: WidgetSettings;
-  density: "standard" | "compact";
+  density: "standard" | "compact" | "comfortable";
   timeZone: string;
   clock: "system" | "12" | "24";
   dateFormat: "long" | "numeric";
@@ -138,7 +138,7 @@ function decodeFlat(value: unknown): FlatPrefs {
     dashboardSizes:sizes, widgetSettings:readWidgetSettings(data.widgetSettings,order),
     dashboardHidden: widgetIds(data.dashboardHidden).filter(id => order.includes(id)),
     dashboardWide: Array.isArray(data.dashboardWide) ? widgetIds(data.dashboardWide).filter(id => order.includes(id)) : defaultWide,
-    density: data.density === "compact" ? "compact" : "standard",
+    density: data.density === "compact" || data.density==="comfortable" ? data.density : "standard",
     timeZone: typeof data.timeZone === "string" && data.timeZone && validZone(data.timeZone) ? data.timeZone : "",
     clock: data.clock === "12" || data.clock === "24" ? data.clock : "system",
     dateFormat: data.dateFormat === "numeric" ? "numeric" : "long",
@@ -203,6 +203,7 @@ function change(next: Prefs) {
   current = next;
   applyTheme(next.theme, next.accent, next.colors);
   applyVisual(next.visual);
+  document.documentElement.dataset.density=next.density;
   for (const listener of listeners) listener();
 }
 if (typeof window !== "undefined") {
@@ -263,4 +264,5 @@ export function displayDay(date: Date, prefs: Prefs) {
 if (typeof document !== "undefined") {
   applyTheme(current.theme, current.accent, current.colors);
   applyVisual(current.visual);
+  document.documentElement.dataset.density = current.density;
 }

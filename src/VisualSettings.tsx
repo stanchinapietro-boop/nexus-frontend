@@ -3,7 +3,10 @@ import {setPrefs,usePrefs} from "./prefs";
 
 import {useState} from "react";
 import {prepareWallpaper} from "./wallpaper";
-const labels:Record<keyof typeof choices,string>={font:"Carattere interfaccia",headings:"Carattere titoli",scale:"Scala testo",
+const labels:Record<keyof typeof choices,string>={monoFont:"Carattere monospazio",sidebarOpacity:"Opacità barra laterale",sidebarBlur:"Sfocatura barra laterale",wallpaperBlur:"Sfocatura sfondo personale",
+  sidebarContent:"Contenuto barra laterale",speed:"Velocità transizioni",hoverEffect:"Effetti al passaggio",cardMotion:"Movimento schede",pageMotion:"Transizione pagine",
+  backgroundMotion:"Animazione sfondo",aiMotion:"Animazione AI",particles:"Particelle della mappa",loadingMotion:"Animazione caricamento",
+  font:"Carattere interfaccia",headings:"Carattere titoli",scale:"Scala testo",
   radius:"Raggio delle schede",cards:"Stile delle schede",background:"Sfondo",sidebar:"Larghezza barra laterale",motion:"Movimento"};
 export default function VisualSettings(){
   const prefs=usePrefs();

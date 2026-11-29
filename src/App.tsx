@@ -1,7 +1,7 @@
 import CloudSync from "./CloudSync";
 import PageLayout from "./PageLayout";
 import { lazy, Suspense, useEffect, useState } from "react";
-import { Link, Navigate, NavLink, Route, Routes, useLocation } from "react-router-dom";
+import { Link, NavLink, Route, Routes, useLocation } from "react-router-dom";
 import { Bell, Hexagon, Settings2, ListFilter, LogOut, Menu, PanelLeftClose, PanelLeftOpen, Plus, Search } from "lucide-react";
 import { logout } from "./auth";
 import { BOTTOM, NAV, orderedNav, type NavItem } from "./nav";
@@ -31,11 +31,11 @@ const Notifications = lazy(() => import("./pages/Notifications"));
 const iconButton = "inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg text-mute hover:bg-raised hover:text-white";
 function SectionLink({ item, compact }: { item: NavItem; compact: boolean }) {
   const Icon = item.icon;
-  return <NavLink data-shell-link="" end={item.path === "/"} to={item.path} aria-label={compact ? item.label : undefined}
+  return <NavLink data-shell-link="" end={item.path === "/"} to={item.path} aria-label={item.label}
     title={item.label + (item.ready ? "" : " · In programma")}
     className={({ isActive }) => "flex min-h-9 items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm transition-colors " +
       (compact ? "justify-center " : "") + (isActive ? "bg-accent/15 text-accent" : "text-mute hover:bg-raised hover:text-white")}>
-    <Icon size={17} className="shrink-0" />{!compact && <><span className="truncate">{item.label}</span>{!item.ready && <span aria-label="In programma" title="In programma" className="ml-auto h-1.5 w-1.5 shrink-0 rounded-full border border-current" />}</>}
+    <Icon size={17} className="shrink-0" />{!compact && <><span className="shell-link-label truncate">{item.label}</span>{!item.ready && <span aria-label="In programma" title="In programma" className="ml-auto h-1.5 w-1.5 shrink-0 rounded-full border border-current" />}</>}
   </NavLink>;
 }
 
@@ -98,7 +98,7 @@ export default function App() {
         <NavLink to="/settings" className="shell-account" aria-label="Preferenze del workspace" title="Preferenze del workspace"><Settings2 size={16}/></NavLink>
       </header>
       <main className="shell-main min-h-0 min-w-0 flex-1 overflow-y-auto">
-        <CloudSync><PageLayout><Suspense fallback={<p role="status">Caricamento sezione…</p>}><Routes>
+        <CloudSync><PageLayout><Suspense fallback={<p className="module-loading" role="status">Caricamento sezione…</p>}><Routes>
           <Route path="/" element={<Dashboard />} />
           <Route path="/life/*" element={<Planner />} />
           <Route path="/finance/*" element={<Finance />} />
@@ -109,7 +109,7 @@ export default function App() {
           <Route path="/projects" element={<Projects />} />
           <Route path="/health" element={<Training key="health" volley={false}/>} />
           <Route path="/volley" element={<Training key="volley" volley/>} />
-          <Route path="/goals" element={<Navigate replace to="/life?tab=obiettivi"/>} />
+          <Route path="/goals" element={<Planner goalsPage/>} />
           <Route path="/calendar" element={<Calendar />} />
           <Route path="/map" element={<NeuralMap />} />
           <Route path="/analytics" element={<Analytics />} />

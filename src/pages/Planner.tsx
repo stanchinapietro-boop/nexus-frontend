@@ -37,16 +37,16 @@ function Organize({item,p,areas,items,save}:{item:Item;p:Placement;areas:Area[];
  {draft.dependencies.map(k=><button type="button" key={k} className={btn} onClick={()=>set({...draft,dependencies:draft.dependencies.filter(v=>v!==k)})}>Scollega {items.find(x=>x.key===k)?.title??k}</button>)}
  <button className={btn}>Salva pianificazione</button></form></details>;
 }
-export default function Planner({legacy=false,assistant=false}:{legacy?:boolean;assistant?:boolean}){
+export default function Planner({legacy=false,assistant=false,goalsPage=false}:{legacy?:boolean;assistant?:boolean;goalsPage?:boolean}){
  const [params,setParams]=useSearchParams();const today=localDay(new Date()),requested=params.get("giorno")??"";
  const day=/^\d{4}-\d{2}-\d{2}$/.test(requested)&&Number.isFinite(Date.parse(requested))?requested:today;
- const tab=assistant?"assistente":params.get("tab")||"oggi";
+ const tab=goalsPage?"obiettivi":assistant?"assistente":params.get("tab")||"oggi";
  const [data,setData]=useState<Data|null>(null),[error,setError]=useState(""),[busy,setBusy]=useState(false),[rev,bump]=useState(0);
  const [focusKey,setFocusKey]=useState("");const tick=useTasks();
  const navigate=(t:string,d=day)=>setParams({tab:t,giorno:d});
  useEffect(()=>{let live=true;setError("");load(day).then(d=>{if(live)setData(d);}).catch((e:Error)=>{if(live){setData(null);setError(e.message);}});return()=>{live=false;};},[day,rev]);
  async function run(fn:()=>Promise<unknown>){if(busy)return false;setBusy(true);setError("");try{await fn();setData(await load(day));return true;}catch(e){setError((e as Error).message);return false;}finally{setBusy(false);}}
- const header=<header className="nexus-report-header flex flex-wrap items-end justify-between gap-3"><div><span className="command-date">{assistant?"NEXUS CORE":"Il tuo tempo"}</span><h1 className="text-3xl font-semibold">{assistant?"AI Assistant":"Life Planner"}</h1><p className="text-mute">{new Date().getHours()<13?"Buongiorno":new Date().getHours()<18?"Buon pomeriggio":"Buonasera"} · {new Date(day+"T12:00").toLocaleDateString("it-IT",{weekday:"long",day:"numeric",month:"long"})} · settimana del {monday(day)}</p></div>
+ const header=<header className="nexus-report-header flex flex-wrap items-end justify-between gap-3"><div><span className="command-date">{goalsPage?"Traguardi personali":assistant?"NEXUS CORE":"Il tuo tempo"}</span><h1 className="text-3xl font-semibold">{goalsPage?"Goals":assistant?"AI Assistant":"Life Planner"}</h1><p className="text-mute">{new Date().getHours()<13?"Buongiorno":new Date().getHours()<18?"Buon pomeriggio":"Buonasera"} · {new Date(day+"T12:00").toLocaleDateString("it-IT",{weekday:"long",day:"numeric",month:"long"})} · settimana del {monday(day)}</p></div>
  <label>Data del piano<input type="date" className={field} value={day} onChange={e=>e.target.value&&navigate(tab,e.target.value)}/></label></header>;
  if(!data||data.day!==day)return <section>{header}{error?<p role="alert">{error} <button className={btn} onClick={()=>bump(v=>v+1)}>Riprova</button></p>:<p role="status">Caricamento del piano…</p>}</section>;
  const d=data,s=d.sources;
@@ -68,7 +68,7 @@ export default function Planner({legacy=false,assistant=false}:{legacy?:boolean;
  <div className="flex flex-wrap gap-1">{!x.done&&x.complete&&<button className={btn} onClick={()=>run(x.complete!)}>Completa</button>}{!x.done&&<button className={btn} onClick={()=>{setFocusKey(x.key);navigate("focus");}}>Focus</button>}</div>
  <Organize items={items} item={x} p={place(x.key)} areas={d.areas} save={v=>{const {key,...body}=v;void run(()=>write("placements/"+encodeURIComponent(key),"PUT",body));}}/></article>;}
  return <section className="mx-auto min-w-0 max-w-5xl space-y-4">{header}
- {assistant ? <Link to={"/life?giorno="+day} className={btn}>Apri Life Planner</Link> : <nav aria-label="Sezioni Life Planner" className="flex flex-wrap gap-1">{tabs.map(([k,v])=><Link key={k} to={"/life?tab="+k+"&giorno="+day} aria-current={tab===k?"page":undefined} className={btn+(tab===k?" border-accent text-accent":"")}>{v}</Link>)}{legacy&&<Link className={btn} to="/life/archivio">Altre sezioni Life</Link>}</nav>}
+ {assistant || goalsPage ? <Link to={"/life?giorno="+day} className={btn}>Apri Life Planner</Link> : <nav aria-label="Sezioni Life Planner" className="flex flex-wrap gap-1">{tabs.map(([k,v])=><Link key={k} to={"/life?tab="+k+"&giorno="+day} aria-current={tab===k?"page":undefined} className={btn+(tab===k?" border-accent text-accent":"")}>{v}</Link>)}{legacy&&<Link className={btn} to="/life/archivio">Altre sezioni Life</Link>}</nav>}
  {error&&<p role="alert" className="rounded border border-red-400 p-2">{error} <button className={btn} onClick={()=>bump(v=>v+1)}>Ricarica dati</button></p>}
  {(s.missing.length>0||tick.error)&&<p role="status">Fonti indisponibili: {[...s.missing,...(tick.error?["TickTick"]:[])].join(", ")}.</p>}{tick.status&&!tick.status.connected&&<Link className="text-sm text-accent" to="/tasks">TickTick da collegare in Tasks</Link>}
  <fieldset disabled={busy} className="min-w-0 space-y-4">
@@ -83,7 +83,15 @@ export default function Planner({legacy=false,assistant=false}:{legacy?:boolean;
  <p>{time?`Finestra di ${time.capacity} min · ${time.occupied} min di calendario · ${plannedMins} min stimati fuori dai blocchi. ${time.remaining<0?"Sovraccarico di "+(-time.remaining):"Margine stimato "+time.remaining} min.`:"Imposta gli orari per stimare il tempo disponibile."}</p>{unknown>0&&<p className="text-sm text-mute">{unknown} elementi senza stima. Il margine considera solo le durate note.</p>}</section>}
  {tab==="tempo"&&<Blocks key={day} day={day} rows={s.calendar} links={d.blocks} items={items} projects={s.proj} run={run}/>}
  {tab==="aree"&&<Areas items={items} areas={d.areas} placements={d.placement} run={run}/>}
- {tab==="obiettivi"&&<><Goals goals={s.goals} run={async fn=>{await run(fn);}}/><section className={panel}><h2>Avanzamento dalle attività collegate</h2>{s.goals.map(g=>{
+ {tab==="obiettivi"&&<><Goals goals={s.goals} run={run}/>
+ <section className={panel}><h2 className="font-semibold">Progetti e obiettivi</h2>
+ {!s.proj.length && <p className="text-sm text-mute">Nessun progetto disponibile.</p>}
+ {s.proj.map(project=>{const placement=place("project-"+project.id);
+   return <div key={project.id} className="mt-2 flex flex-wrap items-center gap-2">
+     <Link className="mr-auto text-accent" to={"/projects?id="+project.id}>{project.title}</Link>
+     <select aria-label={"Obiettivo di "+project.title} className={btn+" bg-panel"} value={placement.goal_id??""}
+       onChange={e=>{const {key,...body}=placement;const goal_id=Number(e.target.value)||null;void run(()=>write("placements/"+key,"PUT",{...body,goal_id}));}}>
+       <option value="">Nessun obiettivo</option>{s.goals.map(g=><option value={g.id} key={g.id}>{g.title}</option>)}</select></div>;})}</section><section className={panel}><h2>Avanzamento dalle attività collegate</h2>{s.goals.map(g=>{
  const links=d.placement.filter(p=>p.goal_id===g.id&&/^(school|tt|local)-/.test(p.key));
  const resolved=links.map(p=>items.find(x=>x.key===p.key)),known=resolved.filter(Boolean).length,done=resolved.filter(x=>x?.done).length;
  return <p key={g.id}>{g.title} · {links.length?(known===links.length?done+" / "+known+" · "+Math.round(done*100/known)+"%":done+" concluse · "+(links.length-known)+" riferimenti indisponibili"):"Nessuna attività collegata"}</p>;})}</section><section className={panel}><h2>Obiettivi finanziari</h2>{items.filter(x=>x.source==="Risparmio").map(row)}<Link to="/finance/obiettivi" className="text-accent">Apri Finance</Link></section></>}

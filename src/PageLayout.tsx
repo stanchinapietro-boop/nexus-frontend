@@ -4,13 +4,14 @@ import {SlidersHorizontal} from "lucide-react";
 import {usePrefs,setPrefs} from "./prefs";
 import {defaultSections,sectionNames,type Section,type SectionId} from "./pageLayouts";
 import {NAV} from "./nav";
+import LifeWidget from "./pages/LifeWidget";
 import ActivityFeed from "./pages/ActivityFeed";
 import AssistantWidget from "./AssistantWidget";
 
 const control="rounded-lg border border-line px-3 py-2 text-sm hover:bg-raised disabled:opacity-40";
 function Editor({path,children}:{path:string;children:ReactNode}){
   const prefs=usePrefs();
-  const saved=prefs.pageLayouts[path]??defaultSections;
+  const saved=prefs.pageLayouts[path]??prefs.pageLayouts["/"+path.split("/")[1]]??defaultSections;
   const [draft,setDraft]=useState<Section[]|null>(null);
   const [baseline,setBaseline]=useState("");
   const [drag,setDrag]=useState<SectionId|null>(null);
@@ -24,7 +25,7 @@ function Editor({path,children}:{path:string;children:ReactNode}){
   function toggle(id:SectionId,key:"wide"|"visible"){
     setDraft(current.map(row=>row.id===id ? {...row,[key]:!row[key]} : row));
   }
-  return <div className="space-y-3">
+  return <div className="module-page space-y-3">
     <div className="flex justify-end"><button className={control+" inline-flex items-center gap-2"} aria-expanded={!!draft}
       onClick={()=>{if(draft)setDraft(null);else{setBaseline(JSON.stringify(saved));setDraft(saved);}}}>
       <SlidersHorizontal size={15}/>{draft?"Chiudi editor pagina":"Personalizza pagina"}</button></div>
@@ -38,6 +39,10 @@ function Editor({path,children}:{path:string;children:ReactNode}){
         <button className={control} disabled={!i} aria-label={"Alza "+sectionNames[row.id]} onClick={()=>move(row.id,draft[i-1].id)}>↑</button>
         <button className={control} disabled={i+1===draft.length} aria-label={"Abbassa "+sectionNames[row.id]} onClick={()=>move(row.id,draft[i+1].id)}>↓</button>
       </li>)}</ul>
+      <div className="my-2 flex flex-wrap gap-2">{(["goals","habits","health"] as const).map(kind=>{
+        const exists=draft.some(r=>r.id===kind);
+        return <button key={kind} type="button" className={control} onClick={()=>setDraft(exists?draft.filter(r=>r.id!==kind):[...draft,{id:kind,visible:true,wide:false}])}>
+          {(exists?"Rimuovi ":"Aggiungi ")+sectionNames[kind]}</button>;})}</div>
       <div className="mt-2 flex flex-wrap gap-2"><button className={control} disabled={conflict} onClick={()=>{
         setPrefs({pageLayouts:{...prefs.pageLayouts,[path]:draft}});setDraft(null);
       }}>Applica layout pagina</button><button className={control} onClick={()=>setDraft(null)}>Annulla layout pagina</button>
@@ -46,14 +51,17 @@ function Editor({path,children}:{path:string;children:ReactNode}){
     </section>}
     <div className={"grid min-w-0 gap-4 md:grid-cols-2 "+(draft?"rounded-xl border border-dashed border-line p-2":"")}>
       {current.map(row=><div key={row.id} hidden={!row.visible} data-page-section={row.id} className={"min-w-0 "+(row.wide?"md:col-span-2":"")}>
-        {row.id==="module"?children:row.visible && (row.id==="history"?<ActivityFeed/>:<AssistantWidget/>)}
+        {row.id==="module"?children:row.visible && (row.id==="history"?<ActivityFeed/>:row.id==="assistant"?<AssistantWidget/>:<LifeWidget kind={row.id}/>)}
       </div>)}
     </div>
   </div>;
 }
 export default function PageLayout({children}:{children:ReactNode}){
-  const {pathname}=useLocation(), {activeProfile}=usePrefs();
+  const {pathname,search}=useLocation(), {activeProfile}=usePrefs();
   const path="/"+pathname.split("/")[1];
   if(path==="/" || !NAV.some(item=>item.path===path))return <>{children}</>;
-  return <Editor key={path+activeProfile} path={path}>{children}</Editor>;
+  const params=new URLSearchParams(search);
+  const section=pathname.split("/")[2] || (path==="/academic"?params.get("sezione"):path==="/life"?params.get("tab"):null);
+  const scoped=section && /^[a-z0-9-]{1,32}$/.test(section)?path+"/"+section:path;
+  return <Editor key={scoped+activeProfile} path={scoped}>{children}</Editor>;
 }

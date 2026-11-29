@@ -10,6 +10,7 @@ export default function CloudSync({children}:{children:ReactNode}){
  const [identity,setIdentity]=useState("");
  const [saveState,setSaveState]=useState<"idle"|"saving"|"saved">("idle");
  const [epoch,refresh]=useState(0),[notice,message]=useState(""),[pending,setPending]=useState(false);
+ const retryCheck = useRef<() => void>(() => {});
  const observed=useRef<State|null>(null), interacted=useRef(false), path=useLocation();
  useEffect(()=>{interacted.current=false;setPending(false);const s=observed.current;if(s?.workspace)setViewRevision(s.workspace+"/"+s.revision);},[path.key]);
  useEffect(()=>{
@@ -64,6 +65,7 @@ export default function CloudSync({children}:{children:ReactNode}){
   };
   const tick=()=>{if(!document.hidden)void check();};
   const offline=()=>message("Offline · modifiche cloud sospese");
+  retryCheck.current = tick;
   void check();const timer=setInterval(tick,10000);
   window.addEventListener("nexus:save-prefs",save);window.addEventListener("online",tick);window.addEventListener("offline",offline);document.addEventListener("visibilitychange",tick);
   return()=>{live=false;setViewRevision("");clearInterval(timer);window.removeEventListener("nexus:save-prefs",save);window.removeEventListener("online",tick);window.removeEventListener("offline",offline);document.removeEventListener("visibilitychange",tick);};
@@ -72,5 +74,5 @@ export default function CloudSync({children}:{children:ReactNode}){
  const label = notice ? "Verifica sync" : !ready ? "Connessione…" : saveState==="saving" ? "Salvataggio…" : pending ? "Aggiornamenti" : identity ? "Sincronizzato" : "Locale";
  return <>{indicator && createPortal(<span className="shell-sync-label" title={notice || label} data-online={!!identity && !notice}><i/>{label}</span>,indicator)}{path.pathname==="/settings"&&identity&&<p className="text-sm text-mute">Archivio cloud NEXUS · {identity}</p>}{notice&&<p role="status">{notice}</p>}{pending&&<button className="rounded border p-2" onClick={()=>{interacted.current=false;setPending(false);const s=observed.current;if(s)setViewRevision(s.workspace+"/"+s.revision);refresh(n=>n+1);}}>Dati aggiornati sul server · ricarica questa sezione dopo aver salvato le bozze</button>}
  {path.pathname==="/settings" && saveState!=="idle" && <p role="status" className="text-sm" style={{color:"rgb(var(--nexus-info))"}}>{saveState==="saved"?"Preferenze salvate nel cloud.":"Salvataggio preferenze…"}</p>}
- <div key={epoch} onClickCapture={()=>{interacted.current=true;}} onChangeCapture={()=>{interacted.current=true;}}>{ready?children:<p role="status">Connessione all’archivio NEXUS…</p>}</div></>;
+ <div key={epoch} onClickCapture={()=>{interacted.current=true;}} onChangeCapture={()=>{interacted.current=true;}}>{ready?children:notice?<button className="rounded border p-2" onClick={()=>retryCheck.current()}>Riprova connessione</button>:<p role="status">Connessione all’archivio NEXUS…</p>}</div></>;
 }

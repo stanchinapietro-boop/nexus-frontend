@@ -135,3 +135,42 @@ main .command-hero,.nexus-report-header { background:radial-gradient(110% 160% a
 .comparison-pair>div {position:relative;width:min(24px,35%);background:rgb(var(--accent));border-radius:3px 3px 0 0;}
 .comparison-pair>div+div {background:rgb(var(--nexus-mute)/.6);}
 .comparison-pair span {position:absolute;bottom:100%;left:50%;transform:translateX(-50%);font:11px var(--shell-mono);}
+
+.flow-editor {min-width:0;padding:12px;border:1px solid rgb(var(--nexus-line));border-radius:var(--card-radius);}
+.flow-editor legend {font-weight:600;padding:0 6px;}
+.flow-scroll {overflow:auto;border:1px solid rgb(var(--nexus-line));border-radius:10px;}
+.flow-surface {position:relative;width:780px;height:330px;background:radial-gradient(rgb(var(--nexus-mute)/.3) 1px,transparent 1px) 0 0 / 16px 16px,rgb(var(--nexus-ink));}
+.flow-surface svg {position:absolute;inset:0;width:100%;height:100%;pointer-events:none;}
+.flow-surface path {fill:none;stroke:rgb(var(--accent));stroke-width:2;}
+.flow-node {position:absolute;width:154px;height:56px;touch-action:none;cursor:grab;border:1px solid rgb(var(--accent)/.6);border-radius:10px;background:rgb(var(--nexus-raised));text-align:left;padding:5px 12px;font-size:.85rem;}
+.flow-node small {display:block;font:10px var(--shell-mono);text-transform:uppercase;color:rgb(var(--accent));}
+.flow-controls,.flow-wires {display:flex;gap:8px;flex-wrap:wrap;align-items:center;font-size:.8rem;margin-top:10px;}
+.flow-controls :is(button,select),.flow-wires button {padding:4px 7px;border:1px solid rgb(var(--nexus-line));border-radius:6px;background:rgb(var(--nexus-panel));color:inherit;}
+
+:root[data-mono-font="consolas"] {--shell-mono:Consolas,monospace;}
+:root[data-mono-font="system"] {--shell-mono:ui-monospace,monospace;}
+:root[data-sidebar-opacity="soft"] {--sidebar-alpha:.85;}
+:root[data-sidebar-opacity="clear"] {--sidebar-alpha:.65;}
+:root[data-sidebar-blur="soft"] {--sidebar-blur:4px;}
+:root[data-sidebar-blur="strong"] {--sidebar-blur:12px;}
+:root[data-wallpaper-blur="soft"][data-wallpaper] #root {backdrop-filter:blur(4px);}
+:root[data-wallpaper-blur="strong"][data-wallpaper] #root {backdrop-filter:blur(12px);}
+#root>div>aside.shell-sidebar {background-color:rgb(var(--nexus-sidebar)/var(--sidebar-alpha,1));backdrop-filter:blur(var(--sidebar-blur,0));}
+:root[data-sidebar-content="labels"] .nexus-sidebar-expanded [data-shell-link] svg,
+:root[data-sidebar-content="icons"] .shell-link-label {display:none;}
+:root[data-sidebar-content="icons"] .nexus-sidebar-expanded [data-shell-link] {justify-content:center;}
+:root[data-speed="fast"] {--motion-duration:75ms;}
+:root[data-speed="slow"] {--motion-duration:380ms;}
+:root[data-density="comfortable"] .nexus-command .nexus-widget-grid {gap:24px;}
+:root[data-density="comfortable"] .nexus-widget-content .bg-panel {padding:24px;}
+:root[data-background-motion="off"] body,:root[data-ai-motion="off"] .nexus-core :is(i,b),
+:root[data-ai-motion="off"] .nexus-core::before,:root[data-ai-motion="off"] .nexus-core::after {animation:none!important;}
+:root[data-hover-effect="on"] .shell-action:hover {box-shadow:0 2px 10px rgb(var(--accent)/.12);}
+:root[data-particles="on"] .constellation {background-image:radial-gradient(1px 1px at 12% 21%,rgb(var(--nexus-mute)),transparent),radial-gradient(1px 1px at 65% 73%,rgb(var(--accent)),transparent),radial-gradient(1px 1px at 78% 29%,rgb(var(--nexus-info)),transparent),radial-gradient(ellipse at 48% 44%,rgb(var(--accent)/.09),transparent 72%);background-size:141px 127px,189px 171px,209px 161px,100% 100%;}
+@keyframes module-enter {from {opacity:.6;transform:translateY(4px);} to {opacity:1;transform:none;}}
+@media(prefers-reduced-motion:no-preference){
+ :root[data-page-motion="on"]:not([data-motion="off"]):not([data-motion="reduced"]) :is(.module-page,.nexus-command) {animation:module-enter var(--motion-duration) ease-out;}
+ :root[data-card-motion="on"]:not([data-motion="off"]):not([data-motion="reduced"]) .nexus-widget-content {transition:transform var(--motion-duration);}
+ :root[data-card-motion="on"][data-hover-effect="on"]:not([data-motion="off"]):not([data-motion="reduced"]) .nexus-widget-content:hover {transform:translateY(-2px);}
+ :root[data-loading-motion="on"]:not([data-motion="off"]):not([data-motion="reduced"]) .module-loading {animation:pulse 1.4s ease-in-out infinite;}
+}

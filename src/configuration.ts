@@ -1,5 +1,5 @@
 import { appearance, decodePreferences, type Prefs } from "./prefs";
-import { defaultVisual } from "./visual";
+import { defaultVisual, extraVisualDefaults } from "./visual";
 export const configurationLimit=512_000;
 
 export function sameValue(left: unknown, right: unknown): boolean {
@@ -43,6 +43,9 @@ export function readConfiguration(input: string): Prefs {
   if(inputPrefs && typeof inputPrefs==="object"){
     if(!("reminderTemplates" in inputPrefs))inputPrefs.reminderTemplates=[];
     for(const section of [inputPrefs,...[...(inputPrefs.profiles??[]),...(inputPrefs.interfaceProfiles??[])].map(p=>p?.appearance)]){
+      if(section?.visual && typeof section.visual==="object" && !Array.isArray(section.visual)){
+        for(const [key,value] of Object.entries(extraVisualDefaults)) if(!(key in section.visual))section.visual[key]=value;
+      }
       if(section && typeof section==="object" && !("widgetSettings" in section))section.widgetSettings={};
       if(section && typeof section==="object" && !("cardLayouts" in section))section.cardLayouts={};
     }

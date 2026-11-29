@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
 import { req } from "../api";
+import CalendarFlow, {defaultFlow,validFlow,type Flow} from "../CalendarFlow";
 import ReminderLibrary from "../ReminderLibrary";
 import { btn, field, panel } from "../planner";
 
-type Rule = { enabled: boolean; lead_minutes: number; category: string; version: number };
+type Rule = { enabled: boolean; lead_minutes: number; category: string; version: number; flow?:Flow|null };
 type Run = { event_id: number; starts_at: string; checked_at: string; status: string; attempts: number; error_code: string | null };
 type Overview = { available: boolean; rule: Rule | null; runs: Run[] };
 const initialRule:Rule={enabled:false,lead_minutes:30,category:"",version:0};
@@ -62,18 +63,20 @@ export default function Automations() {
         <h2 className="font-semibold">Promemoria calendario</h2>
         <p className="mb-3 text-sm text-mute">Crea una notifica interna quando un evento entra nell’intervallo scelto.</p>
         <fieldset disabled={busy} className="grid gap-3">
+          <CalendarFlow value={draft.flow??defaultFlow} disabled={busy || !data.available}
+            change={flow=>setDraft({...draft,flow,category:flow.nodes.some(n=>n.kind==="condition")?draft.category:""})}/>
           <ol aria-label="Flusso del promemoria" className="grid gap-3 md:grid-cols-3">
             <li className="rounded-xl border border-line p-3"><h3 className="mb-2 font-semibold text-accent">Evento in arrivo</h3>
               <label>Anticipo in minuti<input className={field} type="number" min={5} max={1440} required value={draft.lead_minutes || ""} onChange={e=>setDraft({...draft,lead_minutes:Number(e.target.value)})}/></label></li>
             <li className="rounded-xl border border-line p-3"><h3 className="mb-2 font-semibold text-accent">Filtro categoria</h3>
-              <label>Categoria evento (vuota per tutte)<input className={field} maxLength={30} value={draft.category} onChange={e=>setDraft({...draft,category:e.target.value})}/></label></li>
+              <label>Categoria evento (vuota per tutte)<input disabled={!!draft.flow && !draft.flow.nodes.some(n=>n.kind==="condition")} className={field} maxLength={30} value={draft.category} onChange={e=>setDraft({...draft,category:e.target.value})}/></label></li>
             <li className="rounded-xl border border-line p-3"><h3 className="mb-2 font-semibold text-accent">Notifica interna</h3>
               <p className="text-sm text-mute">Il calendario invia il promemoria al centro notifiche NEXUS.</p></li>
           </ol>
           <RulePreview key={draft.lead_minutes+"|"+draft.category} rule={draft}/>
-          <ReminderLibrary conditions={draft} load={values=>setDraft({...draft,...values})}/>
+          <ReminderLibrary conditions={draft} load={values=>setDraft({...draft,...values,flow:values.category && draft.flow && !draft.flow.nodes.some(n=>n.kind==="condition")?defaultFlow:draft.flow})}/>
           <label><input type="checkbox" disabled={!data.available} checked={draft.enabled} onChange={e => setDraft({...draft, enabled:e.target.checked})}/> Attiva promemoria</label>
-          <div className="flex gap-2"><button className={btn} disabled={!data.available || JSON.stringify(draft) === JSON.stringify(data.rule)}>{busy ? "Salvataggio…" : "Salva regola"}</button>
+          <div className="flex gap-2"><button className={btn} disabled={!data.available || !validFlow(draft.flow??defaultFlow) || JSON.stringify(draft) === JSON.stringify(data.rule)}>{busy ? "Salvataggio…" : "Salva regola"}</button>
           <button className={btn} type="button" onClick={()=>setDraft(data.rule??initialRule)}>Scarta modifiche</button></div>
         </fieldset>
         <p role="status" className="mt-2 text-sm">{data.rule?.enabled ? "Regola salvata e attiva" : "Regola disattivata"}</p>

@@ -96,8 +96,8 @@ export default function SettingsPage() {
         {Object.entries(themes).map(([id, [label]]) => <option key={id} value={id}>{label}</option>)}</select></label>
       <div className="grid gap-4 sm:grid-cols-2"><label className="flex items-center justify-between gap-3">Colore principale<input aria-label="Colore principale" type="color" value={prefs.accent}
         className="h-10 w-14" onChange={e => setPrefs({ accent: e.target.value })} /></label>
-        <label className="space-y-1"><span>Spaziatura dashboard</span><select className={field} value={prefs.density} onChange={e => setPrefs({ density: e.target.value === "compact" ? "compact" : "standard" })}>
-          <option value="standard">Standard</option><option value="compact">Compatta</option></select></label></div>
+        <label className="space-y-1"><span>Spaziatura dashboard</span><select className={field} value={prefs.density} onChange={e => setPrefs({ density: e.target.value as typeof prefs.density })}>
+          <option value="standard">Standard</option><option value="compact">Compatta</option><option value="comfortable">Ampia</option></select></label></div>
       <div><Link className={button} to="/menu">Gestisci i moduli e i preferiti</Link></div>
     </Panel>
     <Panel title="Editor dei temi"><ThemeLibrary/></Panel>
