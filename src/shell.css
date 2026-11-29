@@ -174,3 +174,15 @@ main .command-hero,.nexus-report-header { background:radial-gradient(110% 160% a
  :root[data-card-motion="on"][data-hover-effect="on"]:not([data-motion="off"]):not([data-motion="reduced"]) .nexus-widget-content:hover {transform:translateY(-2px);}
  :root[data-loading-motion="on"]:not([data-motion="off"]):not([data-motion="reduced"]) .module-loading {animation:pulse 1.4s ease-in-out infinite;}
 }
+
+.analytics-legend {display:flex;gap:1em;margin-top:12px;font:11px var(--shell-mono);color:rgb(var(--nexus-mute));}
+.analytics-legend span::before {content:"";display:inline-block;width:.65em;height:.65em;border-radius:2px;margin-right:.35em;background:rgb(var(--accent));}
+.analytics-legend span+span::before {background:rgb(var(--nexus-mute)/.6);}
+.analytics-completion {display:flex;flex-wrap:wrap;gap:16px;align-items:center;padding:14px 0;}
+.analytics-ring {display:grid;place-items:center;border-radius:50%;width:104px;aspect-ratio:1;}
+.analytics-ring strong {display:grid;place-items:center;background:rgb(var(--nexus-panel));border-radius:50%;width:88%;height:88%;font:600 24px var(--shell-mono);}
+.analytics-money {width:100%;font-size:.85rem;margin-top:12px;}
+.analytics-money th,.analytics-money td {text-align:right;padding:8px 2px;border-bottom:1px solid rgb(var(--nexus-line));}
+.analytics-money th:first-child {text-align:left;}
+.analytics-money td {font-family:var(--shell-mono);}
+@media (max-width:600px) {.comparison-bars {gap:5px;flex-wrap:wrap;} .comparison-bars>div {flex:1 1 23%;}}

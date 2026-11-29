@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { req } from "../api";
 import { lifeApi, type LifeWorkout } from "../lifeResources";
-import { btn, field, panel } from "../planner";
+import { btn, field, moveDay, panel } from "../planner";
 import { displayDay, usePrefs } from "../prefs";
 import VolleyMetrics from "./VolleyMetrics";
 import VolleyAnalysis from "./VolleyAnalysis";
@@ -14,6 +14,10 @@ function empty(day: string, volley: boolean): Draft {
 }
 
 export default function Training({ volley }: { volley: boolean }) {
+  const [params,setParams] = useSearchParams();
+  const selected = params.get("allenamento");
+  const [period,setPeriod] = useState("all");
+  const [sport,setSport] = useState("");
   const prefs = usePrefs();
   const today = displayDay(new Date(), prefs);
   const [rows, setRows] = useState<LifeWorkout[] | null>(null);
@@ -40,7 +44,10 @@ export default function Training({ volley }: { volley: boolean }) {
     return () => { live = false; };
   }, [reload]);
   const visible = rows?.filter(row => !volley || ["volley", "volleyball", "pallavolo", "beach volley"].includes(row.sport.toLowerCase().trim()));
-  const completed = visible?.filter(row => row.completed);
+  const sports = [...new Set(visible?.map(row=>row.sport) ?? [])].sort();
+  const history = visible?.filter(row => selected ? String(row.id)===selected :
+    (!sport || row.sport===sport) && (period==="all" || row.day <= today && row.day >= moveDay(today,1-Number(period))));
+  const completed = history?.filter(row => row.completed);
   function reset() { setEditing(null); setDraft(empty(today, volley)); }
   async function mutate(action: () => Promise<void>) {
     setBusy(true); setError("");
@@ -65,6 +72,8 @@ export default function Training({ volley }: { volley: boolean }) {
         <label>Nome allenamento<input required maxLength={160} className={field} value={draft.name} onChange={e => setDraft({...draft, name:e.target.value})}/></label>
         {!volley && <label>Sport<input required maxLength={40} className={field} value={draft.sport} onChange={e => setDraft({...draft, sport:e.target.value})}/></label>}
         <label>Data<input required type="date" className={field} value={draft.day} onChange={e => setDraft({...draft, day:e.target.value})}/></label>
+        <label>Luogo<input maxLength={180} className={field} value={draft.place} onChange={e=>setDraft({...draft,place:e.target.value})}/></label>
+        <label>Descrizione<textarea maxLength={4000} className={field} value={draft.description} onChange={e=>setDraft({...draft,description:e.target.value})}/></label>
         <label>Durata in minuti<input required type="number" min={0} max={1440} className={field} value={draft.duration_minutes} onChange={e => setDraft({...draft, duration_minutes:Number(e.target.value)})}/></label>
         <label>Intensità da 1 a 10<input type="number" min={1} max={10} className={field} value={draft.intensity ?? ""} onChange={e => setDraft({...draft, intensity:e.target.value ? Number(e.target.value) : null})}/></label>
         <label>Note tecniche<textarea maxLength={4000} className={field} value={draft.notes} onChange={e => setDraft({...draft, notes:e.target.value})}/></label>
@@ -75,11 +84,18 @@ export default function Training({ volley }: { volley: boolean }) {
     {volley && metricsAvailable && <ModuleCard id="metrics" title="Rendimento tecnico" wide><VolleyAnalysis end={today} revision={analysisRevision}/></ModuleCard>}
     <ModuleCard id="history" title="Storico allenamenti" wide>
     <section className={panel}><h2 className="font-semibold">Storico allenamenti</h2>
+      {selected ? <button className={btn} onClick={()=>setParams({})}>Torna allo storico completo</button> :
+        <div className="flex flex-wrap gap-3"><label>Periodo dello storico<select className={field} value={period} onChange={e=>setPeriod(e.target.value)}>
+          <option value="all">Tutto lo storico</option>{[7,30,90].map(days=><option key={days} value={days}>Ultimi {days} giorni</option>)}</select></label>
+          {!volley && <label>Sport nello storico<select className={field} value={sport} onChange={e=>setSport(e.target.value)}>
+            <option value="">Tutti gli sport</option>{sports.map(name=><option key={name}>{name}</option>)}</select></label>}</div>}
       {completed && <p>{completed.length} sessioni completate · {completed.reduce((total,row) => total + row.duration_minutes, 0)} minuti</p>}
       {!visible && !error && <p role="status">Caricamento…</p>}
-      {visible?.length === 0 && <p>Nessun allenamento registrato.</p>}
-      {visible?.map(row => <article key={row.id} className="space-y-2 border-t border-line py-3">
-        <h3>{row.name}</h3><p className="text-sm text-mute">{row.day} · {row.sport} · {row.duration_minutes} min{row.intensity !== null && " · Intensità " + row.intensity + "/10"}</p>
+      {history?.length === 0 && <p>{selected ? "Allenamento non disponibile." : "Nessun allenamento per questa selezione."}</p>}
+      {history?.map(row => <article key={row.id} className="space-y-2 border-t border-line py-3">
+        <h3><Link className="hover:text-accent" to={(volley?"/volley":"/health")+"?allenamento="+row.id}>{row.name}</Link></h3><p className="text-sm text-mute">{row.day} · {row.sport} · {row.duration_minutes} min{row.intensity !== null && " · Intensità " + row.intensity + "/10"}</p>
+        {row.place && <p className="text-sm text-mute">{row.place}</p>}
+        {row.description && <p className="whitespace-pre-wrap">{row.description}</p>}
         {row.notes && <p className="whitespace-pre-wrap">{row.notes}</p>}
         <button className={btn} disabled={busy} onClick={() => {
           const { id, completed: _completed, ...fields } = row; setDraft(fields); setEditing(id);

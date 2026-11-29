@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
-import { BookOpen, CalendarDays, GraduationCap, Activity, type LucideIcon } from "lucide-react";
+import { BookOpen, CalendarDays, GraduationCap, Activity, Wallet, FolderKanban, type LucideIcon } from "lucide-react";
 import { Link } from "react-router-dom";
-import { req } from "../api";
+import { eur, req } from "../api";
 import { displayDay, usePrefs } from "../prefs";
 import { btn, field } from "../planner";
 import {ModuleCards,ModuleCard} from "../ModuleCards";
@@ -11,10 +11,26 @@ const measures = [
   { key: "events", title: "Eventi con inizio nel periodo", module: "Calendario", path: "/calendar", icon: CalendarDays },
   { key: "study", title: "Sessioni di studio completate", module: "Academic", path: "/academic?sezione=study", icon: GraduationCap },
   { key: "workouts", title: "Allenamenti completati", module: "Health & Fitness", path: "/health", icon: Activity },
+  { key: "transactions", title: "Movimenti registrati", module: "Finance", path: "/finance/movimenti", icon: Wallet },
+  { key: "projects_due", title: "Progetti in scadenza", module: "Project OS", path: "/projects", icon: FolderKanban },
 ] as const satisfies ReadonlyArray<{key:string;title:string;module:string;path:string;icon:LucideIcon}>;
 type Measure = typeof measures[number]["key"];
-type Period = { start:string; end:string } & Record<Measure,number>;
-type Report = {current:Period; previous:Period};
+type Period = { start:string; end:string; projects_completed:number; income_cents:number; expense_cents:number } & Record<Measure,number>;
+type WorkoutWeek = {start:string;end:string;planned:number;completed:number};
+type Report = {current:Period; previous:Period;workout_weeks:WorkoutWeek[]};
+
+type Pair = {label:string;name:string;values:[number,number]};
+function ComparisonBars({pairs,legend}:{pairs:Pair[];legend:[string,string]}) {
+  const max = Math.max(1,...pairs.flatMap(pair=>pair.values));
+  return <>
+    <div className="comparison-bars" role="list">{pairs.map(({label,name,values})=>
+      <div key={name} role="listitem" aria-label={name+" · "+legend[0]+" "+values[0]+", "+legend[1]+" "+values[1]}>
+        <div className="comparison-pair" aria-hidden="true">{values.map((n,i)=>
+          <div key={i} style={{height:(100*n/max)+"%"}}><span>{n}</span></div>)}</div><small>{label}</small>
+      </div>)}</div>
+    <p className="analytics-legend">{legend.map(label=><span key={label}>{label}</span>)}</p>
+  </>;
+}
 
 function dateLabel(day:string) {
   return new Intl.DateTimeFormat("it-IT", {day:"numeric",month:"short",year:"numeric",timeZone:"UTC"}).format(new Date(day + "T12:00:00Z"));
@@ -53,15 +69,39 @@ export default function Analytics() {
       !result ? <p role="status">Caricamento del confronto…</p> : <>
         <p className="text-sm text-mute">{dateLabel(result.current.start)} – {dateLabel(result.current.end)} · Confronto con {dateLabel(result.previous.start)} – {dateLabel(result.previous.end)} · {zone}</p>
         <ModuleCards group="analytics">
+          <ModuleCard id="training-weeks" title="Ultime cinque settimane" filtered={!!module && module!=="workouts"}>
+            <article className="analytics-chart bg-panel"><h2 className="font-semibold">Ultime cinque settimane</h2>
+              <p className="text-xs text-mute">Allenamenti per settimana fino al {dateLabel(result.current.end)}</p>
+              <ComparisonBars legend={["Completati","Pianificati"]} pairs={result.workout_weeks.map(week=>({
+                name:dateLabel(week.start)+" – "+dateLabel(week.end),label:week.start.slice(8)+"/"+week.start.slice(5,7),
+                values:[week.completed,week.planned]
+              }))}/>
+            </article>
+          </ModuleCard>
+          <ModuleCard id="project-completion" title="Completamento progetti" filtered={!!module && module!=="projects_due"}>
+            <article className="analytics-chart bg-panel"><h2 className="font-semibold">Completamento progetti</h2>
+              <p className="text-xs text-mute">Stato attuale dei progetti con scadenza nel periodo selezionato</p>
+              {result.current.projects_due ? <div className="analytics-completion">
+                <div className="analytics-ring" style={{backgroundImage:`conic-gradient(rgb(var(--accent)) ${100*result.current.projects_completed/result.current.projects_due}%,rgb(var(--nexus-line)) 0)`}}>
+                  <strong>{Math.round(100*result.current.projects_completed/result.current.projects_due)}%</strong></div>
+                <p>{result.current.projects_completed} completati su {result.current.projects_due}</p>
+              </div>:<p className="py-4 text-mute">Nessun progetto con scadenza nel periodo.</p>}
+              <p className="text-sm text-mute">Periodo precedente · {result.previous.projects_completed} completati su {result.previous.projects_due}</p>
+            </article>
+          </ModuleCard>
           <ModuleCard id="comparison" title="Confronto fra periodi" wide><article className="analytics-chart bg-panel">
             <h2 className="font-semibold">Confronto fra periodi</h2>
             <p className="text-xs text-mute">Record registrati · periodo corrente e precedente</p>
-            <div className="comparison-bars" role="list">{measures.filter(m=>!module || m.key===module).map(m=>{
-              const max=Math.max(1,...measures.filter(row=>!module || row.key===module).flatMap(row=>[result.current[row.key],result.previous[row.key]]));
-              return <div key={m.key} role="listitem" aria-label={m.module+" · corrente "+result.current[m.key]+", precedente "+result.previous[m.key]}>
-                <div className="comparison-pair" aria-hidden="true">{[result.current[m.key],result.previous[m.key]].map((n,i)=>
-                  <div key={i} style={{height:Math.max(1,100*n/max)+"%"}}><span>{n}</span></div>)}</div><small>{m.module}</small>
-              </div>;})}</div>
+            <ComparisonBars legend={["Corrente","Precedente"]} pairs={measures.filter(m=>!module || m.key===module).map(m=>({
+              name:m.module,label:m.module,values:[result.current[m.key],result.previous[m.key]]
+            }))}/>
+          </article></ModuleCard>
+          <ModuleCard id="cash-flow" title="Entrate e uscite" filtered={!!module && module!=="transactions"}>
+            <article className="analytics-chart bg-panel"><h2 className="font-semibold">Entrate e uscite</h2>
+              <table className="analytics-money"><caption className="sr-only">Importi dei movimenti registrati</caption>
+                <thead><tr><th scope="col">Movimenti</th><th scope="col">Corrente</th><th scope="col">Precedente</th></tr></thead>
+                <tbody>{([["Entrate","income_cents"],["Uscite","expense_cents"]] as const).map(([label,key])=>
+                  <tr key={key}><th scope="row">{label}</th><td>{eur(result.current[key])}</td><td>{eur(result.previous[key])}</td></tr>)}</tbody></table>
           </article></ModuleCard>{measures.map(m=>{
           const current=result.current[m.key], previous=result.previous[m.key], max=Math.max(1,current,previous);
           return <ModuleCard key={m.key} id={m.key} title={m.title} filtered={!!module && m.key!==module}><article aria-label={m.title} className="rounded-xl border border-line bg-panel p-5">

@@ -1,5 +1,6 @@
 import { useEffect, useState, type Dispatch, type SetStateAction, type FormEvent } from "react";
 import { useSearchParams } from "react-router-dom";
+import EventReferences from "./EventReferences";
 import { events, type LifeEvent } from "../coreRecords";
 const blank = {title:"", start:"", end:"", location:"", description:"", category:"personal"};
 const field = "mt-1 block w-full rounded-lg border border-line bg-ink p-2";
@@ -54,10 +55,10 @@ export default function PersonalEvents({ month, rows, setRows, loadFailed }: { m
     </fieldset></form> : <>
       {id && <button className="text-sm text-accent" onClick={()=>setParams({})}>Tutti gli eventi del mese</button>}
       {!rows && !error && !loadFailed && <p role="status">Caricamento…</p>}{visible?.length===0 && <p className="text-mute">{id?"Evento non disponibile.":"Nessun evento personale in questo mese."}</p>}
-      {visible?.map(r=><article key={r.id} className="space-y-2 border-t border-line py-2"><h3 className="break-words font-semibold">{r.title}</h3>
+      {visible?.map(r=><article key={r.id} className="space-y-2 border-t border-line py-2"><h3 className="break-words font-semibold"><button className="text-left hover:text-accent" onClick={()=>setParams({evento:String(r.id)})}>{r.title}</button></h3>
         <p className="text-sm text-mute">{new Date(r.starts_at).toLocaleString("it-IT")}{r.ends_at && " – "+new Date(r.ends_at).toLocaleString("it-IT")}{r.location && " · "+r.location}</p>
         {r.description && <p className="whitespace-pre-wrap break-words">{r.description}</p>}<div className="flex gap-2">
           <button disabled={busy} className={button} onClick={()=>{setEditing(r.id);setDraft({title:r.title,start:localInput(r.starts_at),end:r.ends_at?localInput(r.ends_at):"",location:r.location,description:r.description,category:r.category});}}>Modifica evento</button>
-          <button disabled={busy} className={button} onClick={()=>void remove(r)}>Elimina evento</button></div></article>)}</>}
+          <button disabled={busy} className={button} onClick={()=>void remove(r)}>Elimina evento</button></div>{id && <EventReferences key={r.id} id={r.id}/>}</article>)}</>}
   </section>;
 }
