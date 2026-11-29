@@ -104,7 +104,7 @@ export default function Analytics() {
                   <tr key={key}><th scope="row">{label}</th><td>{eur(result.current[key])}</td><td>{eur(result.previous[key])}</td></tr>)}</tbody></table>
           </article></ModuleCard>{measures.map(m=>{
           const current=result.current[m.key], previous=result.previous[m.key], max=Math.max(1,current,previous);
-          return <ModuleCard key={m.key} id={m.key} title={m.title} filtered={!!module && m.key!==module}><article aria-label={m.title} className="rounded-xl border border-line bg-panel p-5">
+          return <ModuleCard key={m.key} id={m.key.replaceAll("_","-")} title={m.title} filtered={!!module && m.key!==module}><article aria-label={m.title} className="rounded-xl border border-line bg-panel p-5">
             <Link className="inline-flex items-center gap-2 text-sm text-accent" to={m.path}><m.icon size={16}/>{m.module}</Link>
             <h2 className="mt-2 font-semibold">{m.title}</h2><div className="my-3 text-3xl font-semibold">{current}</div>
             <div aria-hidden="true" className="space-y-1">
