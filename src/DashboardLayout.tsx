@@ -1,6 +1,9 @@
 import { useState, type ReactNode } from "react";
 import { ArrowDown, ArrowUp, GripVertical, SlidersHorizontal } from "lucide-react";
 import {allWidgets,widgetFormats,type WidgetFormat} from "./prefs";
+import {type WidgetOptions} from "./widgetOptions";
+import { ResizableWidget } from "./ResizableWidget";
+import { parseFreeSize, type FreeSize } from "./widgetSizing";
 import { defaultWide, defaultWidgets, prefsSaved, setPrefs, usePrefs, widgetLimit, widgetNames, widgetType, type WidgetId, type WidgetInstance } from "./prefs";
 
 const control = "inline-flex min-h-10 items-center justify-center rounded-lg border border-line px-3 text-sm hover:bg-raised disabled:opacity-40";
@@ -24,10 +27,12 @@ const catalog: Record<WidgetId, [string, string]> = {
   health:["Salute","Ultime sessioni di allenamento completate."],
 };
 
-export function DashboardControls({ available = allWidgets }: { available?: WidgetId[] }) {
+type Layout = Pick<ReturnType<typeof usePrefs>, "dashboardOrder"|"dashboardHidden"|"dashboardWide"|"dashboardSizes"|"widgetSettings">;
+type GridProps = {layout:Layout; move?:(id:WidgetInstance,target:WidgetInstance)=>void; resize?:(id:WidgetInstance,size:FreeSize)=>void};
+export function DashboardControls({ available = allWidgets, grid }: { available?: WidgetId[]; grid?:(props:GridProps)=>ReactNode }) {
   const prefs = usePrefs();
-  const saved = { dashboardOrder: prefs.dashboardOrder, dashboardHidden: prefs.dashboardHidden, dashboardWide: prefs.dashboardWide, dashboardSizes:prefs.dashboardSizes };
-  type Layout = typeof saved;
+  const saved = { dashboardOrder: prefs.dashboardOrder, dashboardHidden: prefs.dashboardHidden, dashboardWide: prefs.dashboardWide, dashboardSizes:prefs.dashboardSizes, widgetSettings:prefs.widgetSettings };
+
   const [draft, setDraft] = useState<Layout | null>(null);
   const [past,setPast] = useState<Layout[]>([]);
   const [future,setFuture] = useState<Layout[]>([]);
@@ -72,12 +77,15 @@ export function DashboardControls({ available = allWidgets }: { available?: Widg
     next.splice(next.indexOf(id) + 1, 0, copy);
     const sizes={...layout.dashboardSizes};
     if(sizes[id]) sizes[copy]=sizes[id];
-    edit({ dashboardOrder: next, dashboardSizes:sizes, dashboardWide: layout.dashboardWide.includes(id) ? [...layout.dashboardWide, copy] : layout.dashboardWide });
+    const widgetSettings={...layout.widgetSettings};
+    if(widgetSettings[id])widgetSettings[copy]={...widgetSettings[id]};
+    edit({ dashboardOrder: next, widgetSettings, dashboardSizes:sizes, dashboardWide: layout.dashboardWide.includes(id) ? [...layout.dashboardWide, copy] : layout.dashboardWide });
   }
   function removeCopy(id: WidgetInstance) {
     const sizes={...layout.dashboardSizes};delete sizes[id];
+    const widgetSettings={...layout.widgetSettings};delete widgetSettings[id];
     edit({
-      dashboardSizes:sizes,
+      widgetSettings, dashboardSizes:sizes,
       dashboardOrder: layout.dashboardOrder.filter(k => k !== id),
       dashboardHidden: layout.dashboardHidden.filter(k => k !== id),
       dashboardWide: layout.dashboardWide.filter(k => k !== id),
@@ -98,7 +106,7 @@ export function DashboardControls({ available = allWidgets }: { available?: Widg
           <button className={control} disabled={!hidden && layout.dashboardOrder.length>=widgetLimit}
             onClick={()=>hidden ? edit({dashboardHidden:layout.dashboardHidden.filter(key=>key!==hidden)}) : order.includes(id) ? duplicate(id) : edit({dashboardOrder:[...layout.dashboardOrder,id]})}
             aria-label={"Aggiungi alla dashboard "+widgetNames[id]}>{hidden ? "Mostra widget" : order.includes(id) ? "Aggiungi copia" : "Aggiungi widget"}</button>
-        </li>;
+      </li>;
       })}</ul>
     </details>
     <p className="text-sm text-mute">Scegli visibilità, ordine e formato. Su telefono i widget occupano una colonna.</p>
@@ -107,6 +115,10 @@ export function DashboardControls({ available = allWidgets }: { available?: Widg
       const wide = layout.dashboardWide.includes(id);
       const type = widgetType(id);
       const name = widgetNames[type] + (id === type ? "" : " · copia " + id.split("~")[1]);
+      const options=layout.widgetSettings[id]??{};
+      function configure(patch:WidgetOptions) {
+        edit({widgetSettings:{...layout.widgetSettings,[id]:{...options,...patch}}});
+      }
       return <li key={id} className="flex flex-wrap items-center gap-2 py-2" onDragOver={e => { if (dragging) e.preventDefault(); }}
         onDrop={e => { e.preventDefault(); if (dragging) move(dragging, id); setDragging(null); }}>
         <span draggable title={"Trascina " + name} className="cursor-grab p-2 text-mute" onDragStart={e => { e.dataTransfer.setData("text/plain", id); setDragging(id); }} onDragEnd={() => setDragging(null)}><GripVertical size={16}/></span>
@@ -115,15 +127,30 @@ export function DashboardControls({ available = allWidgets }: { available?: Widg
         <select aria-label={"Formato per "+name} className={control+" bg-ink"} value={layout.dashboardSizes[id] ?? (wide?"full":"2x1")}
           onChange={e=>{const size=e.target.value as WidgetFormat;const rest=layout.dashboardWide.filter(key=>key!==id);
             edit({dashboardSizes:{...layout.dashboardSizes,[id]:size},dashboardWide:size==="full"||size==="4x1"?[...rest,id]:rest});}}>
+          {parseFreeSize(layout.dashboardSizes[id]) && <option value={layout.dashboardSizes[id]}>Personalizzato</option>}
           {Object.entries(widgetFormats).map(([value,label])=><option key={value} value={value}>{label}</option>)}</select>
         <button className={control} aria-label={"Duplica " + name} disabled={layout.dashboardOrder.length >= widgetLimit}
           onClick={() => duplicate(id)}>Duplica</button>
         {(id !== type || !defaultWidgets.includes(type)) && <button className={control} aria-label={"Rimuovi " + name} onClick={() => removeCopy(id)}>Rimuovi</button>}
         <button className={control} aria-label={"Sposta su " + name} disabled={index === 0} onClick={() => move(id, order[index - 1])}><ArrowUp size={16}/></button>
         <button className={control} aria-label={"Sposta giù " + name} disabled={index === order.length - 1} onClick={() => move(id, order[index + 1])}><ArrowDown size={16}/></button>
+          <details className="w-full"><summary className="cursor-pointer text-sm text-accent">Configura {name}</summary>
+          <div className="my-2 grid gap-2 sm:grid-cols-2">
+            <label>Titolo personalizzato<input className={control+" block w-full bg-ink"} maxLength={80} value={options.title??""} onChange={e=>configure({title:e.target.value})}/></label>
+            <label>Colore scheda<input type="color" className="block" value={options.color??prefs.accent} onChange={e=>configure({color:e.target.value})}/></label>
+            {["notes","projects","upcoming"].includes(type) && <>
+              <label>Filtra per titolo<input className={control+" block w-full bg-ink"} maxLength={100} value={options.query??""} onChange={e=>configure({query:e.target.value})}/></label>
+              <label>Ordina elementi<select className={control+" block bg-ink"} value={options.order??"source"} onChange={e=>configure({order:e.target.value as WidgetOptions["order"]})}>
+                <option value="source">Ordine del modulo</option><option value="title">Titolo A–Z</option><option value="reverse">Ordine inverso</option></select></label>
+              <label>Elementi visibili<input className={control+" block bg-ink"} type="number" min={1} max={50} value={options.limit??(type==="upcoming"?5:4)}
+                onChange={e=>{const n=e.target.valueAsNumber;if(Number.isInteger(n)&&n>=1&&n<=50)configure({limit:n});}}/></label>
+            </>}
+            <button className={control} onClick={()=>{const settings={...layout.widgetSettings};delete settings[id];edit({widgetSettings:settings});}}>Ripristina scheda</button>
+          </div>
+        </details>
       </li>;
     })}</ul>
-    <button className={control} onClick={() => edit({ dashboardOrder: defaultWidgets, dashboardHidden: [], dashboardWide: defaultWide, dashboardSizes:{} })}>Ripristina layout</button>
+    <button className={control} onClick={() => edit({ dashboardOrder: defaultWidgets, dashboardHidden: [], dashboardWide: defaultWide, dashboardSizes:{},widgetSettings:{} })}>Ripristina layout</button>
     {draft && <div className="flex flex-wrap gap-2">
       <button className={control} disabled={!past.length || conflict} onClick={undo}>Annulla ultimo passo</button>
       <button className={control} disabled={!future.length || conflict} onClick={redo}>Ripeti ultimo passo</button>
@@ -131,21 +158,42 @@ export function DashboardControls({ available = allWidgets }: { available?: Widg
       <button className={control} onClick={closeDraft}>Annulla modifiche</button>
       {conflict && <p role="alert">Il layout salvato è cambiato. Annulla le modifiche per caricare la nuova versione.</p>}
     </div>}
+    {grid?.({layout,move,resize:(id,size)=>edit({dashboardSizes:{...layout.dashboardSizes,[id]:size}})})}
     {!prefsSaved() && <p role="alert" className="text-sm text-amber-300">Il browser ha bloccato il salvataggio. Le scelte valgono per questa sessione.</p>}
   </div>;
 }
 
-export default function DashboardLayout({ widgets }: { widgets: Partial<Record<WidgetId, ReactNode>> }) {
+export default function DashboardLayout({ widgets, selection, filters, summary }: {
+  widgets: Partial<Record<WidgetId, ReactNode | ((options:WidgetOptions)=>ReactNode)>>;
+  selection?: readonly WidgetId[];
+  filters?: ReactNode;
+  summary?: ReactNode;
+}) {
   const prefs = usePrefs();
   const [editing, setEditing] = useState(false);
   const available = allWidgets.filter(id => widgets[id] != null);
-  const visible = prefs.dashboardOrder.filter(id => available.includes(widgetType(id)) && !prefs.dashboardHidden.includes(id));
+  const [dropTarget,setDropTarget]=useState<WidgetInstance|null>(null);
+  function grid({layout,resize,move}:GridProps) {
+    const visible=layout.dashboardOrder.filter(id=>available.includes(widgetType(id)) && !layout.dashboardHidden.includes(id) && (editing || !selection || selection.includes(widgetType(id))));
+    if(!visible.length)return <p className="rounded-xl border border-line p-5 text-mute">{selection ? "Nessun widget visibile in questa vista." : "Tutti i widget sono nascosti."}</p>;
+    return <div className={"nexus-widget-grid grid grid-cols-1 items-start "+(prefs.density==="compact"?"gap-2":"gap-5")}>
+      {visible.map(id=>{
+        const options=layout.widgetSettings[id]??{}, body=widgets[widgetType(id)];
+        return <ResizableWidget key={id} id={id} label={widgetNames[widgetType(id)]+(id.includes("~")?" "+id.split("~")[1]:"")}
+        size={layout.dashboardSizes[id]??(layout.dashboardWide.includes(id)?"full":"2x1")}
+        resize={resize?(size)=>resize(id,size):undefined} options={options} dropTarget={dropTarget===id}
+        drag={move?{
+          start:e=>{e.dataTransfer.setData("application/x-nexus-widget",id);e.dataTransfer.effectAllowed="move";},
+          over:e=>{if(e.dataTransfer.types.includes("application/x-nexus-widget")){e.preventDefault();setDropTarget(id);}},
+          drop:e=>{e.preventDefault();const from=visible.find(key=>key===e.dataTransfer.getData("application/x-nexus-widget"));if(from)move(from,id);setDropTarget(null);},
+          end:()=>setDropTarget(null),
+        }:undefined}>{typeof body==="function"?body(options):body}</ResizableWidget>;})}
+    </div>;
+  }
   return <>
-    <div className="flex justify-end"><button className={control + " gap-2"} aria-expanded={editing}
+    <div className="command-tools">{filters}<button className={control + " gap-2"} aria-expanded={editing}
       aria-controls="dashboard-preferenze" onClick={() => setEditing(v => !v)}><SlidersHorizontal size={16} />{editing ? "Chiudi personalizzazione" : "Personalizza dashboard"}</button></div>
-    {editing && <section id="dashboard-preferenze" aria-label="Personalizzazione dashboard" className="rounded-xl border border-line bg-panel p-4"><DashboardControls key={prefs.activeProfile} available={available}/></section>}
-    {visible.length ? <div className={"nexus-widget-grid grid grid-cols-1 items-start " + (prefs.density === "compact" ? "gap-2" : "gap-5")}>
-      {visible.map(id => <div key={id} data-widget={id} data-size={prefs.dashboardSizes[id]??(prefs.dashboardWide.includes(id)?"full":"2x1")} className="min-w-0">{widgets[widgetType(id)]}</div>)}
-    </div> : <p className="rounded-xl border border-line p-5 text-mute">Tutti i widget sono nascosti. Apri «Personalizza dashboard» per mostrarli.</p>}
+    {summary}
+    {editing ? <section id="dashboard-preferenze" aria-label="Personalizzazione dashboard"><DashboardControls key={prefs.activeProfile} available={available} grid={grid}/></section> : grid({layout:prefs})}
   </>;
 }

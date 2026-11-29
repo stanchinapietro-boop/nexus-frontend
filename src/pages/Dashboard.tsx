@@ -1,14 +1,16 @@
 import {weekSummary,type WeekSummary} from "../planner";
 import { useEffect, useState } from "react";
-import { Sparkles } from "lucide-react";
+import { House } from "lucide-react";
 import { Link } from "react-router-dom";
 import { academic, api, eur, fin, type Note, type StudyTask, type Summary } from "../api";
 import { events, projects, projectStates, type LifeEvent, type Project } from "../coreRecords";
 import DashboardLayout from "../DashboardLayout";
 import AssistantWidget from "../AssistantWidget";
 import LifeWidget from "./LifeWidget";
-import { openQuickCapture } from "../QuickCapture";
-import { displayDay, getClockOptions, getDateOptions, getZoneOptions, usePrefs } from "../prefs";
+import { widgetRows } from "../widgetOptions";
+import InboxForm from "../InboxForm";
+import { inboxApi } from "../inboxApi";
+import { displayDay, type WidgetId, getClockOptions, getDateOptions, getZoneOptions, usePrefs } from "../prefs";
 import { inNextWeek, localDay, schoolEntries, type SchoolEntry } from "../schoolAgenda";
 import ActivityFeed from "./ActivityFeed";
 import DailyFocus, { type FocusOption } from "./DailyFocus";
@@ -16,8 +18,32 @@ import { TodayTasks, useTasks } from "./Tasks";
 
 const panel = "rounded-xl border border-line bg-panel p-4 sm:p-5";
 const action = "text-sm font-medium text-accent underline-offset-4 hover:underline";
-const headerAction = "flex min-h-10 items-center gap-2 rounded-lg border border-line px-3 text-sm hover:bg-raised";
+const commandViews: Record<string, Record<string, WidgetId[] | undefined>> = {
+  Oggi: { Panoramica: undefined, Priorità: ["focus","tasks","deadlines","insights"], Agenda: ["upcoming","school","habits","clock"] },
+  Settimana: { Scuola: ["school","exams","deadlines","insights","focus"], Progetti: ["projects","goals","history"] },
+  Moduli: { Recenti: ["history","notes","chart","capture"], Collegati: ["modules","projects","upcoming","balance","income","spending","health"] },
+  Insight: { AI: ["ai"], Andamento: ["chart","insights","habits","goals"] },
+};
+
+function CommandStat({label,value,total,to,action}:{label:string;value:number|null;total:number;to:string;action:string}) {
+  const percent = value!==null && total>0 ? Math.min(100,100*value/total) : 0;
+  return <article className="command-stat bg-panel">
+    <small>{label}</small><strong>{value ?? "—"}</strong>
+    <svg viewBox="0 0 40 40" className="command-ring" aria-hidden="true"><circle cx="20" cy="20" r="16"/>
+      <circle cx="20" cy="20" r="16" pathLength="100" strokeDasharray={percent+" 100"}/></svg>
+    <Link to={to}>{action}</Link>
+  </article>;
+}
+
 type Data<T> = { value: T } | { error: true } | null;
+
+function CaptureCard() {
+  const [saved,setSaved] = useState<number|null>(null);
+  return <section className={panel}><h2 className="mb-2 font-semibold">Raccolta rapida</h2>
+    <InboxForm key={saved} inline onSave={async (values, token) => {const row=await inboxApi.create(values,token);setSaved(row.id);}}/>
+    {saved!==null && <p role="status" className="mt-2 text-sm">Elemento salvato. <Link className={action} to={"/inbox?id="+saved}>Apri in Inbox</Link></p>}
+  </section>;
+}
 
 function PlannerWeek({today}:{today:string}){
   const [summary,setSummary]=useState<WeekSummary|null>(null),[failed,setFailed]=useState(false);
@@ -68,7 +94,8 @@ export default function Dashboard() {
   const [now, setNow] = useState(() => new Date());
   const today = displayDay(now, prefs);
   const month = today.slice(0, 7);
-  const [status, setStatus] = useState("…");
+  const [view, setView] = useState("Oggi");
+  const [filter, setFilter] = useState("Panoramica");
   const tick = useTasks();
   const [notes, setNotes] = useState<Data<Note[]>>(null);
   const [school, setSchool] = useState<Data<{ tasks: StudyTask[]; entries: SchoolEntry[] }>>(null);
@@ -84,7 +111,6 @@ export default function Dashboard() {
   }, []);
   useEffect(() => {
     let active = true;
-    api.health().then(() => { if (active) setStatus("online"); }).catch(() => { if (active) setStatus("offline"); });
     api.listNotes().then(value => { if (active) setNotes({ value }); }).catch(() => { if (active) setNotes({ error: true }); });
     Promise.all([academic.tasks(), academic.exams()]).then(([tasks, exams]) => {
       if (active) setSchool({ value: { tasks, entries: schoolEntries(tasks, exams) } });
@@ -98,7 +124,7 @@ export default function Dashboard() {
   const noteRows = notes && "value" in notes ? notes.value : null;
   const balance = finance && "value" in finance ? finance.value : null;
   const personalEvents = eventRows && "value" in eventRows ? eventRows.value : null;
-  const upcoming = personalEvents?.filter(e => new Date(e.ends_at || e.starts_at) >= now).slice(0, 5);
+  const upcoming = personalEvents?.filter(e => new Date(e.ends_at || e.starts_at) >= now).sort((a,b)=>Date.parse(a.starts_at)-Date.parse(b.starts_at));
   const portfolio = projectRows && "value" in projectRows ? projectRows.value : null;
   const ongoing = portfolio?.filter(p => ["planning", "active", "paused"].includes(p.status));
   const next = inNextWeek(rows?.entries ?? [], new Date(today + "T12:00:00"));
@@ -120,15 +146,28 @@ export default function Dashboard() {
         <span className="block break-words font-medium">{entry.title}</span><span className="text-sm text-mute">{[entry.date === today ? "Oggi" : new Date(entry.date + "T12:00:00").toLocaleDateString("it-IT", { weekday: "short", day: "numeric", month: "short" }), entry.type, entry.course].filter(Boolean).join(" · ")}</span>
       </Link></li>)}</ul>}
   </section>;
-  return <div className="mx-auto max-w-6xl space-y-5">
-    <header className="nexus-report-header space-y-3">
-      <h1 className="text-3xl font-semibold">{hour < 12 ? "Buongiorno" : hour < 18 ? "Buon pomeriggio" : "Buonasera"}</h1>
-      <p className="text-mute">{now.toLocaleDateString("it-IT", getDateOptions(prefs))} · {now.toLocaleTimeString("it-IT", getClockOptions(prefs))} · Backend {status}</p>
-      <div className="flex flex-wrap gap-2">
-        <Link className={headerAction} to="/ai"><Sparkles size={16}/> AI Assistant</Link>
+  const eventCount = personalEvents?.filter(event =>
+    displayDay(new Date(event.starts_at),prefs)<=today && displayDay(new Date(event.ends_at || event.starts_at),prefs)>=today).length;
+  const future = rows?.entries.filter(entry=>!entry.completed && entry.date>today).length;
+  return <div className="nexus-command">
+    <header className="nexus-report-header command-hero">
+      <div className="command-icon"><House size={19} aria-hidden="true"/></div>
+      <div className="command-title"><time dateTime={today} className="command-date">{now.toLocaleDateString("it-IT",getDateOptions(prefs))}</time>
+        <h1>{hour < 12 ? "Buongiorno." : hour < 18 ? "Buon pomeriggio." : "Buonasera."}</h1>
+        <p>{rows ? openTasks.length ? "Prossima attività · "+([...openTasks].sort((a,b)=>(a.due_date||"9999").localeCompare(b.due_date||"9999"))[0].title) : "Nessuna attività scolastica aperta." : school ? "Attività scolastiche indisponibili." : "Caricamento attività…"}</p>
       </div>
+      <dl className="command-totals"><div><dt>Task scuola oggi</dt><dd>{rows ? dueToday.length : "—"}</dd></div>
+        <div><dt>Eventi oggi</dt><dd>{eventCount ?? "—"}</dd></div></dl>
     </header>
-    <DashboardLayout widgets={{
+    <div className="command-segments" role="group" aria-label="Vista Command Center">{Object.keys(commandViews).map(name=>
+      <button key={name} aria-pressed={view===name} onClick={()=>{setView(name);setFilter(Object.keys(commandViews[name])[0]);}}>{name}</button>)}</div>
+    <DashboardLayout selection={commandViews[view][filter]} filters={<div className="flex flex-wrap gap-2" role="group" aria-label="Filtra widget">
+      {Object.keys(commandViews[view]).map(name=><button key={name} className="command-filter" aria-pressed={filter===name} onClick={()=>setFilter(name)}>{name}</button>)}</div>}
+      summary={view==="Oggi" && filter==="Panoramica" && <div className="command-stats">
+        <CommandStat label="Attività scolastiche aperte" value={rows?openTasks.length:null} total={rows?.tasks.filter(t=>t.status!=="cancelled").length??0} to="/academic?sezione=agenda" action="Apri attività"/>
+        <CommandStat label="Scadenze future" value={future??null} total={rows?.entries.filter(e=>!e.completed).length??0} to="/calendar" action="Apri calendario"/>
+        <CommandStat label="In ritardo" value={rows?overdue:null} total={openTasks.length} to="/academic?sezione=agenda" action="Da recuperare"/>
+      </div>} widgets={{
       clock:<section className={panel}><h2 className="font-semibold">Orologio</h2><time className="text-3xl">{now.toLocaleTimeString("it-IT",getClockOptions(prefs))}</time>
         <p className="text-mute">{now.toLocaleDateString("it-IT",getDateOptions(prefs))}</p></section>,
       balance:<section className={panel}><h2 className="font-semibold">Saldo conti</h2>{balance?<p>{balance.accounts.length?eur(balance.balance_cents):"Nessun conto registrato."}</p>:unavailable(Boolean(finance))}</section>,
@@ -144,21 +183,20 @@ export default function Dashboard() {
       tasks: <TodayTasks tasks={tick}/>,
       school: schoolWidget,
       focus: <div className="space-y-2"><DailyFocus key={today} day={today} options={focus} partial={!rows || !!tick.error || !tick.status}/><PlannerWeek today={today}/><Link className="text-accent" to="/life">Apri il piano del giorno</Link> · <Link className="text-accent" to="/life?tab=settimana">Settimana</Link></div>,
-      capture: <section className={panel}><h2 className="font-semibold">Raccolta rapida</h2><p className="my-2 text-sm text-mute">Raccogli un pensiero e organizzalo dalla tua Inbox.</p>
-        <button onClick={() => openQuickCapture()} className={action}>Aggiungi all’Inbox</button></section>,
-      notes: <section className={panel}><header className="mb-3 flex flex-wrap justify-between gap-2"><h2 className="font-semibold">Note recenti</h2><Link className={action} to="/knowledge">Apri Second Brain</Link></header>
-        {!noteRows ? unavailable(Boolean(notes)) : <><p className="text-sm text-mute">Note salvate: {noteRows.length}</p><ul className="divide-y divide-line">{noteRows.slice(0, 4).map(note => <li key={note.id}>
+      capture: <CaptureCard/>,
+      notes: options => <section className={panel}><header className="mb-3 flex flex-wrap justify-between gap-2"><h2 className="font-semibold">Note recenti</h2><Link className={action} to="/knowledge">Apri Second Brain</Link></header>
+        {!noteRows ? unavailable(Boolean(notes)) : <><p className="text-sm text-mute">Note salvate: {noteRows.length}</p><ul className="divide-y divide-line">{widgetRows(noteRows,options,4).map(note => <li key={note.id}>
           <Link className="block break-words py-2 hover:text-accent" to={"/knowledge?nota=" + note.id}>{note.title}</Link></li>)}</ul></>}
       </section>,
       history: <ActivityFeed/>,
       chart: <section className={panel}><h2 className="font-semibold">Note create negli ultimi 7 giorni</h2>{noteRows ? <NoteHistory notes={noteRows} today={today}/> : unavailable(Boolean(notes))}</section>,
-      upcoming: <section className={panel}><div className="flex justify-between gap-2"><h2 className="font-semibold">Prossimi eventi</h2><Link to="/calendar" className={action}>Calendario</Link></div>
+      upcoming: options => <section className={panel}><div className="flex justify-between gap-2"><h2 className="font-semibold">Prossimi eventi</h2><Link to="/calendar" className={action}>Calendario</Link></div>
         {!upcoming ? unavailable(Boolean(eventRows)) : !upcoming.length ? <p className="mt-2 text-mute">Nessun appuntamento in programma.</p> :
-         <ul className="mt-2 divide-y divide-line">{upcoming.map(e=><li key={e.id}><Link className="block break-words py-2" to={"/calendar?evento="+e.id}>
+         <ul className="mt-2 divide-y divide-line">{widgetRows(upcoming,options,5).map(e=><li key={e.id}><Link className="block break-words py-2" to={"/calendar?evento="+e.id}>
          {e.title}<span className="block text-sm text-mute">{new Date(e.starts_at).toLocaleString("it-IT",{...getZoneOptions(prefs),dateStyle:"short",timeStyle:"short"})}</span></Link></li>)}</ul>}</section>,
-      projects: <section className={panel}><div className="flex justify-between gap-2"><h2 className="font-semibold">Progetti in corso</h2><Link to="/projects" className={action}>Tutti i progetti</Link></div>
+      projects: options => <section className={panel}><div className="flex justify-between gap-2"><h2 className="font-semibold">Progetti in corso</h2><Link to="/projects" className={action}>Tutti i progetti</Link></div>
         {!ongoing ? unavailable(Boolean(projectRows)) : !ongoing.length ? <p className="mt-2 text-mute">Nessun progetto in pianificazione, attivo o in pausa.</p> :
-         <ul className="divide-y divide-line">{ongoing.slice(0,4).map(p=><li key={p.id}><Link className="block break-words py-2" to={"/projects?id="+p.id}>
+         <ul className="divide-y divide-line">{widgetRows(ongoing,options,4).map(p=><li key={p.id}><Link className="block break-words py-2" to={"/projects?id="+p.id}>
           {p.title}<span className="block text-sm text-mute">{projectStates[p.status]} · {p.progress}% · Aggiornato il {new Date(p.updated_at).toLocaleDateString("it-IT")}</span>
           {p.milestone && <span className="text-sm">{p.milestone}</span>}</Link></li>)}</ul>}</section>,
       ai: <AssistantWidget/>,

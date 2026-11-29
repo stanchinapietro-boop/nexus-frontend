@@ -1,3 +1,4 @@
+import {ModuleCards,ModuleCard} from "../ModuleCards";
 import { useFinanceData as useLoad } from "../useFinanceData";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, NavLink, Route, Routes, useLocation, useSearchParams } from "react-router-dom";
@@ -49,10 +50,10 @@ function Home({ rev, bump, onEdit }: { rev: number; bump: () => void; onEdit: (t
   if (!s) return null;
   const tot = Math.max(s.income_cents + s.expense_cents, 1);
   return (
-    <div className="grid gap-4 lg:grid-cols-2">
+    <>
       {writeError && <p role="alert">{writeError}</p>}
-      <div className="grid content-start gap-4">
-        {show("saldo") && (
+      <ModuleCards group="finance-overview">
+        <ModuleCard id="saldo" title="Saldo totale" filtered={!show("saldo")}>
           <div className={card}>
             <div className="text-sm text-mute">Saldo totale</div>
             <div className="mt-1 text-5xl font-semibold tracking-tight">{eur(s.balance_cents)}</div>
@@ -62,8 +63,8 @@ function Home({ rev, bump, onEdit }: { rev: number; bump: () => void; onEdit: (t
               ))}
             </div>
           </div>
-        )}
-        {show("mese") && (
+        </ModuleCard>
+        <ModuleCard id="mese" title="Bilancio del mese" filtered={!show("mese")}>
           <div className={card}>
             <div className="mb-3 font-medium capitalize">{new Date().toLocaleDateString("it-IT", { month: "long", year: "numeric" })}</div>
             <div className="flex h-3 overflow-hidden rounded-full bg-raised">
@@ -76,10 +77,9 @@ function Home({ rev, bump, onEdit }: { rev: number; bump: () => void; onEdit: (t
               <div><div className="text-mute">Differenza</div><div className="text-lg font-semibold">{eur(s.income_cents - s.expense_cents)}</div></div>
             </div>
           </div>
-        )}
-      </div>
-      <div className="grid content-start gap-4">
-        {show("categorie") && (
+        </ModuleCard>
+
+        <ModuleCard id="categorie" title="Spese per categoria" filtered={!show("categorie")}>
           <div className={card}>
             <div className="mb-3 font-medium">Spese per categoria</div>
             {s.by_category.length === 0 && <p className="mb-2 text-sm text-mute">Nessuna spesa in questo periodo.</p>}
@@ -97,8 +97,8 @@ function Home({ rev, bump, onEdit }: { rev: number; bump: () => void; onEdit: (t
               </div>
             </div>
           </div>
-        )}
-        {show("ultimi") && (
+        </ModuleCard>
+        <ModuleCard id="ultimi" title="Ultimi movimenti" filtered={!show("ultimi")}>
           <div className={card}>
             <div className="mb-3 font-medium">Ultimi movimenti</div>
             {s.recent.length === 0 && <p className="text-sm text-mute">Nessun movimento. Premi “Nuovo movimento”.</p>}
@@ -106,9 +106,9 @@ function Home({ rev, bump, onEdit }: { rev: number; bump: () => void; onEdit: (t
               {s.recent.map(t => <TxRow key={t.id} t={t} onDelete={() => fin.delTx(t.id).then(() => { setWriteError(""); bump(); }).catch((e: Error) => setWriteError(e.message))} onEdit={() => onEdit(t)} />)}
             </div>
           </div>
-        )}
-      </div>
-    </div>
+        </ModuleCard>
+      </ModuleCards>
+    </>
   );
 }
 
@@ -349,7 +349,7 @@ export default function Finance() {
   const bump = useCallback(() => setRev((r) => r + 1), []);
   return (
     <div className="mx-auto max-w-5xl">
-      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+      <div className="nexus-report-header mb-5 flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-semibold">Finance</h1>
         <button onClick={() => setOpen(true)} className="flex items-center gap-2 rounded-lg bg-accent px-4 py-2 font-medium text-black">
           <Plus size={18} /> Nuovo movimento</button>

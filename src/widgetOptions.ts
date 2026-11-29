@@ -1,0 +1,32 @@
+export type WidgetOptions = {
+  title?: string;
+  color?: string;
+  query?: string;
+  order?: "source" | "title" | "reverse";
+  limit?: number;
+};
+export type WidgetSettings = Record<string, WidgetOptions>;
+
+export function readWidgetSettings(value:unknown, ids:readonly string[]):WidgetSettings {
+  if (!value || typeof value!=="object" || Array.isArray(value)) return {};
+  const result:WidgetSettings={};
+  for (const [id,raw] of Object.entries(value)) {
+    if (!ids.includes(id) || !raw || typeof raw!=="object") continue;
+    const options:WidgetOptions={};
+    if (typeof raw.title==="string" && raw.title.length<=80) options.title=raw.title;
+    if (typeof raw.color==="string" && /^#[0-9a-f]{6}$/i.test(raw.color)) options.color=raw.color;
+    if (typeof raw.query==="string" && raw.query.length<=100) options.query=raw.query;
+    if (["source","title","reverse"].includes(raw.order)) options.order=raw.order;
+    if (Number.isInteger(raw.limit) && raw.limit>=1 && raw.limit<=50) options.limit=raw.limit;
+    result[id]=options;
+  }
+  return result;
+}
+
+export function widgetRows<T extends {title:string}>(rows:T[], options:WidgetOptions, limit:number) {
+  const query=options.query?.trim().toLocaleLowerCase("it") || "";
+  const selected=rows.filter(row=>row.title.toLocaleLowerCase("it").includes(query));
+  if (options.order==="title") selected.sort((a,b)=>a.title.localeCompare(b.title,"it"));
+  if (options.order==="reverse") selected.reverse();
+  return selected.slice(0,options.limit??limit);
+}

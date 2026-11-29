@@ -14,7 +14,7 @@ export default function NeuralMap() {
   const [page, setPage] = useState<Page | null>(null);
   const [selected, setSelected] = useState<GraphNode | null>(null);
   const [zoom, setZoom] = useState(1);
-  const [view, setView] = useState<"edges" | "nodes" | "sphere">("edges");
+  const [view, setView] = useState<"edges" | "nodes" | "sphere">("sphere");
   const [attempt, setAttempt] = useState(0);
   const [error, setError] = useState("");
   useEffect(() => {
@@ -40,18 +40,19 @@ export default function NeuralMap() {
       aria-pressed={selected?.key === item.key} onClick={() => setSelected(item)}>
       <small className="block text-mute">{item.kind}</small>{item.title}</button>;
   }
-  return <section className="mx-auto max-w-5xl space-y-4">
-    <header className="nexus-report-header"><h1 className="text-3xl font-semibold">Neural Map</h1>
+  return <section className="mx-auto max-w-[920px] space-y-4">
+    <header className="nexus-report-header"><span className="command-date">Relazioni fra record</span><h1 className="text-3xl font-semibold">Neural Map</h1>
       {page && <p className="mt-2 text-mute">Nodi in questa pagina: {nodes.size} · Collegamenti: {page.connections.length}</p>}</header>
-    <label className="block">Relazione<select className={field} value={relation}
+    <div className="grid gap-3 sm:grid-cols-2"><label className="block">Relazione<select className={field} value={relation}
       onChange={e => { setRelation(e.target.value); setHistory([]); }}>
       <option value="inbox">Conversioni Inbox</option><option value="project-blocks">Blocchi di calendario e progetti</option>
     </select></label>
     <label className="block">Cerca nei titoli<input className={field} maxLength={100} value={term}
       onChange={e => { setTerm(e.target.value); setHistory([]); }}/></label>
+    </div>
     {error && <p role="alert">{error} <button className={btn} onClick={() => setAttempt(n => n+1)}>Riprova</button></p>}
     {!error && !page && <p role="status">Caricamento collegamenti…</p>}
-    {page && !page.connections.length && <p>{term ? "Nessun collegamento corrispondente." : relation === "inbox" ? "Nessuna conversione Inbox collegata." : "Nessun blocco di calendario collegato a un progetto."}</p>}
+    {page && !page.connections.length && <p className="graph-empty">{term ? "Nessun collegamento corrispondente." : relation === "inbox" ? "Nessuna conversione Inbox collegata." : "Nessun blocco di calendario collegato a un progetto."}</p>}
     {!!page?.connections.length && <>
       <div role="group" aria-label="Vista della mappa" className="flex gap-2">
         <button className={btn} aria-pressed={view==="edges"} onClick={()=>setView("edges")}>Collegamenti</button>

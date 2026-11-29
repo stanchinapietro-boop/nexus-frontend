@@ -1,6 +1,6 @@
 // Palette values apply to the same semantic tokens across all modules.
 export const themes = {
-  dark: ["NEXUS Default", "#64d8e6", "#090b0e", "#101318", "#171b21", "#313940"],
+  dark: ["NEXUS Default", "#64d8e6", "#090b0e", "#101318", "#171b21", "#24272c"],
   midnight: ["Midnight", "#91b8ff", "#090d1b", "#11192e", "#1b2742", "#354263"],
   aurora: ["Aurora", "#83e5f0", "#101128", "#191a34", "#2b2547", "#524569"],
   cyberpunk: ["Cyberpunk", "#f599e8", "#160c1d", "#26122e", "#361e40", "#55345e"],
@@ -35,7 +35,7 @@ export function validSavedTheme(value: unknown): value is SavedTheme {
 export function palette(id: ThemeId) {
   const [, , ink, panel, raised, line] = themes[id];
   const light=id==="light";
-  return { ink, panel, raised, line, sidebar: panel, text: light ? "#1c1e24" : "#e8edf2", mute: light ? "#52565f" : "#95959e",
+  return { ink, panel, raised, line, sidebar: panel, text: light ? "#1c1e24" : "#e8edf2", mute: light ? "#52565f" : id==="dark" ? "#8a94a0" : "#95959e",
     secondary: light?"#256672":themes[id][1], success: light?"#216950":"#7cdcb4", warning: light?"#875808":"#f1ca79",
     error:light?"#a52a29":"#ff9995", info:light?"#245f85":"#94d5ed"};
 }

@@ -5,6 +5,8 @@ import { lifeApi, type LifeWorkout } from "../lifeResources";
 import { btn, field, panel } from "../planner";
 import { displayDay, usePrefs } from "../prefs";
 import VolleyMetrics from "./VolleyMetrics";
+import VolleyAnalysis from "./VolleyAnalysis";
+import {ModuleCard,ModuleCards} from "../ModuleCards";
 
 type Draft = Omit<LifeWorkout, "completed" | "id">;
 function empty(day: string, volley: boolean): Draft {
@@ -21,6 +23,7 @@ export default function Training({ volley }: { volley: boolean }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [metricsAvailable, setMetricsAvailable] = useState(false);
+  const [analysisRevision,refreshAnalysis]=useState(0);
   const [metricsWorkout, setMetricsWorkout] = useState<number | null>(null);
   useEffect(() => {
     if (!volley) return;
@@ -44,15 +47,17 @@ export default function Training({ volley }: { volley: boolean }) {
     try { await action(); } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   }
   return <div className="mx-auto max-w-4xl space-y-4">
-    <h1 className="text-3xl font-semibold">{volley ? "Volley" : "Health & Fitness"}</h1>
+    <header className="nexus-report-header"><span className="command-date">{volley ? "Diario tecnico" : "Il tuo benessere"}</span><h1>{volley ? "Volley" : "Health & Fitness"}</h1><p className="mt-2 text-sm text-mute">{visible ? visible.length+" sessioni registrate" : "Caricamento storico…"}</p></header>
     <Link className="text-accent" to={volley ? "/health" : "/volley"}>{volley ? "Tutti gli sport" : "Apri il diario Volley"}</Link>
-    <form className={panel} onSubmit={event => {
+    {error && <p role="alert">{error} <button className={btn} onClick={() => setReload(n => n+1)}>Ricarica storico</button></p>}
+    <ModuleCards key={volley?"volley":"health"} group={volley?"volley":"health"}>
+    <ModuleCard id="entry" title="Registrazione allenamento" wide><form className={panel} onSubmit={event => {
       event.preventDefault();
       void mutate(async () => {
         const result = await req<LifeWorkout>("/life/workouts" + (editing === null ? "" : "/" + editing),
           { method: editing === null ? "POST" : "PUT", body: JSON.stringify(draft) });
         setRows(old => [...(old ?? []).filter(row => row.id !== result.id), result].sort((a,b) => b.day.localeCompare(a.day)));
-        reset();
+        refreshAnalysis(n=>n+1);reset();
       });
     }}>
       <h2 className="font-semibold">{editing === null ? "Registra allenamento" : "Modifica allenamento"}</h2>
@@ -66,8 +71,9 @@ export default function Training({ volley }: { volley: boolean }) {
         <button className={btn} disabled={!draft.name.trim() || !draft.sport.trim()}>Salva allenamento</button>
         {editing !== null && <button className={btn} type="button" onClick={reset}>Annulla modifica</button>}
       </fieldset>
-    </form>
-    {error && <p role="alert">{error} <button className={btn} onClick={() => setReload(n => n+1)}>Ricarica storico</button></p>}
+    </form></ModuleCard>
+    {volley && metricsAvailable && <ModuleCard id="metrics" title="Rendimento tecnico" wide><VolleyAnalysis end={today} revision={analysisRevision}/></ModuleCard>}
+    <ModuleCard id="history" title="Storico allenamenti" wide>
     <section className={panel}><h2 className="font-semibold">Storico allenamenti</h2>
       {completed && <p>{completed.length} sessioni completate · {completed.reduce((total,row) => total + row.duration_minutes, 0)} minuti</p>}
       {!visible && !error && <p role="status">Caricamento…</p>}
@@ -84,8 +90,8 @@ export default function Training({ volley }: { volley: boolean }) {
         })}>{row.completed ? "Completato" : "Segna completato"}</button>
         {metricsAvailable && <button className={btn} aria-expanded={metricsWorkout === row.id}
           onClick={() => setMetricsWorkout(current => current === row.id ? null : row.id)}>Metriche tecniche</button>}
-        {metricsAvailable && metricsWorkout === row.id && <VolleyMetrics workoutId={row.id}/>}
+        {volley && metricsAvailable && metricsWorkout === row.id && <VolleyMetrics workoutId={row.id} onSaved={()=>refreshAnalysis(n=>n+1)}/>}
       </article>)}
-    </section>
+    </section></ModuleCard></ModuleCards>
   </div>;
 }

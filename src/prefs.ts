@@ -1,8 +1,12 @@
+import { readWidgetSettings, type WidgetSettings } from "./widgetOptions";
 import { applyTheme, isTheme, validColors, validSavedTheme, type Colors, type SavedTheme, themes, type ThemeId } from "./themes";
 import { useSyncExternalStore } from "react";
+import { parseFreeSize, type FreeSize } from "./widgetSizing";
 import { applyVisual, decodeVisual, defaultVisual, type Visual } from "./visual";
 import {decodePageLayouts,type PageLayouts} from "./pageLayouts";
 import {decodeNavigation,type Navigation} from "./nav";
+import {decodeCards,type CardLayouts} from "./cardLayouts";
+import {readTemplates,type ReminderTemplate} from "./reminderTemplates";
 
 export const widgetNames = {
   tasks: "Attività di oggi",
@@ -25,9 +29,9 @@ export type WidgetId = keyof typeof widgetNames;
 export type WidgetInstance = WidgetId | `${WidgetId}~${number}`;
 export const widgetFormats={"1x1":"Piccolo · 1×1","2x1":"Medio · 2×1","2x2":"Grande · 2×2","4x1":"Ampio · 4×1",full:"Intera larghezza"} as const;
 export type WidgetFormat=keyof typeof widgetFormats;
-type WidgetFormats=Partial<Record<WidgetInstance,WidgetFormat>>;
+type WidgetFormats=Partial<Record<WidgetInstance,WidgetFormat | FreeSize>>;
 export const allWidgets = Object.keys(widgetNames) as WidgetId[];
-export const defaultWidgets:WidgetId[]=["tasks","focus","school","capture","notes","history","chart","modules","projects","upcoming","ai","insights"];
+export const defaultWidgets:WidgetId[]=["capture","focus","notes","tasks","school","upcoming","projects","history","chart","modules","ai","insights"];
 export const widgetLimit = 128;
 export function widgetType(id: WidgetInstance): WidgetId {
   return id.split("~")[0] as WidgetId;
@@ -36,6 +40,8 @@ export function widgetType(id: WidgetInstance): WidgetId {
 type FlatPrefs = {
   visual: Visual;
   pageLayouts: PageLayouts;
+  cardLayouts: CardLayouts;
+  reminderTemplates: ReminderTemplate[];
   navigation: Navigation;
   recentColors:string[];
   tasksView:string;tasksUrgency:number;
@@ -56,6 +62,7 @@ type FlatPrefs = {
   dashboardHidden: WidgetInstance[];
   dashboardWide: WidgetInstance[];
   dashboardSizes:WidgetFormats;
+  widgetSettings: WidgetSettings;
   density: "standard" | "compact";
   timeZone: string;
   clock: "system" | "12" | "24";
@@ -65,7 +72,7 @@ const KEY = "nexus.prefs";
 export const defaultWide: WidgetId[] = ["history"];
 const defaults: FlatPrefs = {
   visual: defaultVisual,
-  pageLayouts:{},
+  pageLayouts:{}, cardLayouts:{},reminderTemplates:[],
   navigation:{},
   recentColors:[],
   tasksView:"all",tasksUrgency:1,
@@ -73,7 +80,7 @@ const defaults: FlatPrefs = {
   theme: "dark", badges: true, quietFrom: "", quietTo: "",
   accent: themes.dark[1], hiddenTabs: [], hiddenWidgets: [],
   compactSidebar: false, favoritePaths: [], navOrder: [], recentCommands: [],
-  dashboardOrder: defaultWidgets, dashboardHidden: [], dashboardWide: defaultWide, dashboardSizes:{},
+  dashboardOrder: defaultWidgets, dashboardHidden: [], dashboardWide: defaultWide, dashboardSizes:{}, widgetSettings:{},
   density: "standard", timeZone: "", clock: "system", dateFormat: "long",
 };
 
@@ -106,12 +113,13 @@ function decodeFlat(value: unknown): FlatPrefs {
   if(data.dashboardSizes && typeof data.dashboardSizes==="object") {
     for(const id of order){
       const size=(data.dashboardSizes as Record<string,unknown>)[id];
-      if(typeof size==="string" && Object.prototype.hasOwnProperty.call(widgetFormats,size)) sizes[id]=size as WidgetFormat;
+      if(typeof size==="string" && (Object.prototype.hasOwnProperty.call(widgetFormats,size) || parseFreeSize(size))) sizes[id]=size as WidgetFormat | FreeSize;
     }
   }
   return {
     visual: decodeVisual(data.visual),
-    pageLayouts:decodePageLayouts(data.pageLayouts),
+    pageLayouts:decodePageLayouts(data.pageLayouts),cardLayouts:decodeCards(data.cardLayouts),
+    reminderTemplates:readTemplates(data.reminderTemplates),
     navigation:decodeNavigation(data.navigation),
     recentColors: strings(data.recentColors).filter(v=>/^#[0-9a-f]{6}$/i.test(v)).slice(0,8),
     tasksView: typeof data.tasksView==="string"?data.tasksView:"all",
@@ -127,7 +135,7 @@ function decodeFlat(value: unknown): FlatPrefs {
     compactSidebar: data.compactSidebar === true, favoritePaths: strings(data.favoritePaths),
     navOrder: strings(data.navOrder), recentCommands: strings(data.recentCommands),
     dashboardOrder: order,
-    dashboardSizes:sizes,
+    dashboardSizes:sizes, widgetSettings:readWidgetSettings(data.widgetSettings,order),
     dashboardHidden: widgetIds(data.dashboardHidden).filter(id => order.includes(id)),
     dashboardWide: Array.isArray(data.dashboardWide) ? widgetIds(data.dashboardWide).filter(id => order.includes(id)) : defaultWide,
     density: data.density === "compact" ? "compact" : "standard",
@@ -137,7 +145,7 @@ function decodeFlat(value: unknown): FlatPrefs {
   };
 }
 const profileKeys = ["visual", "theme", "accent", "colors", "compactSidebar", "favoritePaths", "navOrder", "hiddenTabs",
-  "dashboardOrder", "dashboardHidden", "dashboardWide", "dashboardSizes", "pageLayouts", "navigation", "density"] as const;
+  "dashboardOrder", "dashboardHidden", "dashboardWide", "dashboardSizes", "widgetSettings", "pageLayouts", "cardLayouts", "navigation", "density"] as const;
 type Appearance = Pick<FlatPrefs, typeof profileKeys[number]>;
 export type Workspace = { id: string; name: string; appearance: Appearance };
 export type InterfaceProfile=Workspace & {workspaceId:string};

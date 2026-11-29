@@ -18,7 +18,7 @@ export default function Constellation({nodes,edges,selected,select,zoom}:Props){
     return {node,x:180+x*scale,y:140+height*scale,depth};
   });
   const byKey=new Map(points.map(p=>[p.node.key,p]));
-  return <div className="rounded-xl border border-line bg-panel p-2">
+  return <div className="constellation rounded-xl border border-line bg-panel p-2">
     <svg aria-label="Costellazione delle relazioni" role="group" viewBox="0 0 360 280" className="mx-auto block w-full max-w-2xl touch-none"
       onPointerDown={e=>{if(e.button!==0)return;skipClick.current=false;drag.current={x:e.clientX,y:e.clientY,angle:yaw,pitch,moved:false};}}
       onPointerMove={e=>{const d=drag.current;if(!d)return;
@@ -37,8 +37,8 @@ export default function Constellation({nodes,edges,selected,select,zoom}:Props){
       {points.sort((a,b)=>a.depth-b.depth).map(p=><g key={p.node.key} role="button" tabIndex={0} aria-label={p.node.kind+" "+p.node.title}
         aria-pressed={selected?.key===p.node.key} transform={`translate(${p.x} ${p.y})`} className="cursor-pointer"
         onClick={()=>{if(!skipClick.current)select(p.node);}} onKeyDown={e=>{if(e.key==="Enter" || e.key===" "){e.preventDefault();select(p.node);}}}>
-        <title>{p.node.title}</title><circle r="9" fill="transparent"/>
-        <circle r={selected?.key===p.node.key?5:3.8+p.depth} fill="rgb(var(--accent))" stroke="rgb(var(--nexus-panel))"/>
+        <title>{p.node.title}</title><circle r="10" fill="rgb(var(--accent)/.09)"/>
+        <circle r={selected?.key===p.node.key?5:3.8+p.depth} fill={selected?.key===p.node.key?"rgb(var(--nexus-text))":p.node.kind===nodes[0]?.kind?"rgb(var(--accent))":"rgb(var(--nexus-info))"} stroke="rgb(var(--nexus-panel))"/>
         {(nodes.length<9 || p.node.key===selected?.key) && <text textAnchor="middle" y="-8" fill="rgb(var(--nexus-text))" fontSize="6.5">
           {p.node.title.length>25?p.node.title.slice(0,24)+"…":p.node.title}</text>}
       </g>)}

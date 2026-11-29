@@ -2,11 +2,11 @@ import { useEffect, useRef, useState } from "react";
 import { req } from "../api";
 import { btn, field } from "../planner";
 
-const skills = { serve: "Battuta", receive: "Ricezione", attack: "Attacco", block: "Muro" };
+export const skills = { serve: "Battuta", receive: "Ricezione", attack: "Attacco", block: "Muro" };
 type Skill = keyof typeof skills;
-type Total = { skill: Skill; attempts: number; successful: number };
+export type Total = { skill: Skill; attempts: number; successful: number };
 
-export default function VolleyMetrics({ workoutId }: { workoutId: number }) {
+export default function VolleyMetrics({ workoutId,onSaved }: { workoutId: number; onSaved:()=>void }) {
   const path = "/life/volley/" + workoutId + "/metrics";
   const [totals, setTotals] = useState<Total[] | null>(null);
   const [skill, setSkill] = useState<Skill>("serve");
@@ -33,7 +33,7 @@ export default function VolleyMetrics({ workoutId }: { workoutId: number }) {
     setError("");
     try {
       const result = await req<Total[]>(path, { method: "POST", body: JSON.stringify({ ...values, id: pending.current.id }) });
-      setTotals(result);
+      setTotals(result);onSaved();
       setAttempts("");
       setSuccessful("");
       pending.current = null;

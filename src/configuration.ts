@@ -38,6 +38,15 @@ export function readConfiguration(input: string): Prefs {
       if (row?.appearance && !("navigation" in row.appearance)) row.appearance.navigation={};
     }
   }
+  // Both historical export formats predate independently editable module cards.
+  const inputPrefs=data.preferences;
+  if(inputPrefs && typeof inputPrefs==="object"){
+    if(!("reminderTemplates" in inputPrefs))inputPrefs.reminderTemplates=[];
+    for(const section of [inputPrefs,...[...(inputPrefs.profiles??[]),...(inputPrefs.interfaceProfiles??[])].map(p=>p?.appearance)]){
+      if(section && typeof section==="object" && !("widgetSettings" in section))section.widgetSettings={};
+      if(section && typeof section==="object" && !("cardLayouts" in section))section.cardLayouts={};
+    }
+  }
   const prefs = decodePreferences(data.preferences);
   if (!sameValue(prefs, data.preferences)) throw fail();
   return prefs;

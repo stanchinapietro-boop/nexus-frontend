@@ -1,3 +1,4 @@
+import { createPortal } from "react-dom";
 import { sameValue } from "./configuration";
 import {useEffect,useRef,useState,type ReactNode} from "react";
 import {useLocation} from "react-router-dom";
@@ -67,7 +68,9 @@ export default function CloudSync({children}:{children:ReactNode}){
   window.addEventListener("nexus:save-prefs",save);window.addEventListener("online",tick);window.addEventListener("offline",offline);document.addEventListener("visibilitychange",tick);
   return()=>{live=false;setViewRevision("");clearInterval(timer);window.removeEventListener("nexus:save-prefs",save);window.removeEventListener("online",tick);window.removeEventListener("offline",offline);document.removeEventListener("visibilitychange",tick);};
  },[]);
- return <>{path.pathname==="/settings"&&identity&&<p className="text-sm text-mute">Archivio cloud NEXUS · {identity}</p>}{notice&&<p role="status">{notice}</p>}{pending&&<button className="rounded border p-2" onClick={()=>{interacted.current=false;setPending(false);const s=observed.current;if(s)setViewRevision(s.workspace+"/"+s.revision);refresh(n=>n+1);}}>Dati aggiornati sul server · ricarica questa sezione dopo aver salvato le bozze</button>}
+ const indicator = document.getElementById("shell-sync");
+ const label = notice ? "Verifica sync" : !ready ? "Connessione…" : saveState==="saving" ? "Salvataggio…" : pending ? "Aggiornamenti" : identity ? "Sincronizzato" : "Locale";
+ return <>{indicator && createPortal(<span className="shell-sync-label" title={notice || label} data-online={!!identity && !notice}><i/>{label}</span>,indicator)}{path.pathname==="/settings"&&identity&&<p className="text-sm text-mute">Archivio cloud NEXUS · {identity}</p>}{notice&&<p role="status">{notice}</p>}{pending&&<button className="rounded border p-2" onClick={()=>{interacted.current=false;setPending(false);const s=observed.current;if(s)setViewRevision(s.workspace+"/"+s.revision);refresh(n=>n+1);}}>Dati aggiornati sul server · ricarica questa sezione dopo aver salvato le bozze</button>}
  {path.pathname==="/settings" && saveState!=="idle" && <p role="status" className="text-sm" style={{color:"rgb(var(--nexus-info))"}}>{saveState==="saved"?"Preferenze salvate nel cloud.":"Salvataggio preferenze…"}</p>}
  <div key={epoch} onClickCapture={()=>{interacted.current=true;}} onChangeCapture={()=>{interacted.current=true;}}>{ready?children:<p role="status">Connessione all’archivio NEXUS…</p>}</div></>;
 }

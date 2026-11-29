@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState, type Dispatch, type SetStateAction, type FormEvent } from "react";
 import { useSearchParams } from "react-router-dom";
 import { events, type LifeEvent } from "../coreRecords";
 const blank = {title:"", start:"", end:"", location:"", description:"", category:"personal"};
@@ -8,23 +8,16 @@ function localInput(stamp: string) {
   const d = new Date(stamp);
   return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,16);
 }
-export default function PersonalEvents({ month }: { month: string }) {
+export default function PersonalEvents({ month, rows, setRows, loadFailed }: { month: string; rows:LifeEvent[]|null; setRows:Dispatch<SetStateAction<LifeEvent[]|null>>; loadFailed:boolean }) {
   const [params,setParams] = useSearchParams();
   const id = params.get("evento");
-  const [rows,setRows] = useState<LifeEvent[] | null>(null);
   const [draft,setDraft] = useState<typeof blank | null>(null);
   const [editing,setEditing] = useState<number | null>(null);
   const [busy,setBusy] = useState(false);
   const [error,setError] = useState("");
-  const [attempt,setAttempt] = useState(0);
   useEffect(()=>{
     if(params.has("nuovo")) { setDraft({...blank}); setEditing(null); setParams({}, {replace:true}); }
   },[params,setParams]);
-  useEffect(()=>{
-    let active=true;
-    events.list().then(value=>{if(active)setRows(value);}).catch(()=>{if(active)setError("Eventi non disponibili.");});
-    return ()=>{active=false;};
-  },[attempt]);
   useEffect(() => {
     const selected = rows?.find(row => String(row.id) === id);
     if (selected && !params.has("giorno")) setParams({ evento: String(selected.id), giorno: localInput(selected.starts_at).slice(0,10) }, {replace:true});
@@ -49,17 +42,18 @@ export default function PersonalEvents({ month }: { month: string }) {
   const visible=rows?.filter(r => id ? String(r.id)===id : localInput(r.starts_at).startsWith(month));
   return <section className="space-y-3 rounded-xl border border-line bg-panel p-4"><header className="flex flex-wrap items-center justify-between gap-2">
     <h2 className="text-xl font-semibold">Eventi personali</h2>{!draft && <button disabled={busy} className={button} onClick={()=>{setEditing(null);setDraft({...blank});}}>Nuovo evento</button>}</header>
-    {error && <p role="alert">{error} <button className="text-accent" onClick={()=>{setError("");setAttempt(n=>n+1);}}>Riprova</button></p>}
+    {error && <p role="alert">{error}</p>}
     {draft ? <form onSubmit={save}><fieldset disabled={busy} className="space-y-2">
       <label className="block">Titolo<input required autoFocus maxLength={180} value={draft.title} className={field} onChange={e=>setDraft({...draft,title:e.target.value})}/></label>
       <label className="block">Inizio<input type="datetime-local" required value={draft.start} className={field} onChange={e=>setDraft({...draft,start:e.target.value})}/></label>
       <label className="block">Fine<input type="datetime-local" min={draft.start} value={draft.end} className={field} onChange={e=>setDraft({...draft,end:e.target.value})}/></label>
+      <label className="block">Categoria<input required maxLength={30} className={field} value={draft.category} onChange={e=>setDraft({...draft,category:e.target.value})}/></label>
       <label className="block">Luogo<input maxLength={180} value={draft.location} className={field} onChange={e=>setDraft({...draft,location:e.target.value})}/></label>
       <label className="block">Descrizione<textarea maxLength={4000} value={draft.description} className={field} onChange={e=>setDraft({...draft,description:e.target.value})}/></label>
       <div className="flex gap-2"><button className={button}>Salva evento</button><button className={button} type="button" onClick={()=>setDraft(null)}>Annulla</button></div>
     </fieldset></form> : <>
       {id && <button className="text-sm text-accent" onClick={()=>setParams({})}>Tutti gli eventi del mese</button>}
-      {!rows && !error && <p role="status">Caricamento…</p>}{visible?.length===0 && <p className="text-mute">{id?"Evento non disponibile.":"Nessun evento personale in questo mese."}</p>}
+      {!rows && !error && !loadFailed && <p role="status">Caricamento…</p>}{visible?.length===0 && <p className="text-mute">{id?"Evento non disponibile.":"Nessun evento personale in questo mese."}</p>}
       {visible?.map(r=><article key={r.id} className="space-y-2 border-t border-line py-2"><h3 className="break-words font-semibold">{r.title}</h3>
         <p className="text-sm text-mute">{new Date(r.starts_at).toLocaleString("it-IT")}{r.ends_at && " – "+new Date(r.ends_at).toLocaleString("it-IT")}{r.location && " · "+r.location}</p>
         {r.description && <p className="whitespace-pre-wrap break-words">{r.description}</p>}<div className="flex gap-2">

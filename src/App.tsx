@@ -2,10 +2,10 @@ import CloudSync from "./CloudSync";
 import PageLayout from "./PageLayout";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { Link, Navigate, NavLink, Route, Routes, useLocation } from "react-router-dom";
-import { Bell, ListFilter, LogOut, Menu, PanelLeftClose, PanelLeftOpen, Plus, Search } from "lucide-react";
+import { Bell, Hexagon, Settings2, ListFilter, LogOut, Menu, PanelLeftClose, PanelLeftOpen, Plus, Search } from "lucide-react";
 import { logout } from "./auth";
 import { BOTTOM, NAV, orderedNav, type NavItem } from "./nav";
-import { setPrefs, usePrefs } from "./prefs";
+import { getClockOptions, setPrefs, usePrefs } from "./prefs";
 import CommandPalette from "./CommandPalette";
 import QuickCapture, { openQuickCapture } from "./QuickCapture";
 import { NotificationBadge } from "./notifications";
@@ -31,12 +31,22 @@ const Notifications = lazy(() => import("./pages/Notifications"));
 const iconButton = "inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg text-mute hover:bg-raised hover:text-white";
 function SectionLink({ item, compact }: { item: NavItem; compact: boolean }) {
   const Icon = item.icon;
-  return <NavLink end={item.path === "/"} to={item.path} aria-label={compact ? item.label : undefined}
+  return <NavLink data-shell-link="" end={item.path === "/"} to={item.path} aria-label={compact ? item.label : undefined}
     title={item.label + (item.ready ? "" : " · In programma")}
     className={({ isActive }) => "flex min-h-9 items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm transition-colors " +
       (compact ? "justify-center " : "") + (isActive ? "bg-accent/15 text-accent" : "text-mute hover:bg-raised hover:text-white")}>
     <Icon size={17} className="shrink-0" />{!compact && <><span className="truncate">{item.label}</span>{!item.ready && <span aria-label="In programma" title="In programma" className="ml-auto h-1.5 w-1.5 shrink-0 rounded-full border border-current" />}</>}
   </NavLink>;
+}
+
+function ShellClock() {
+  const prefs = usePrefs();
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(new Date()), 10000);
+    return () => window.clearInterval(timer);
+  }, []);
+  return <time className="shell-clock" dateTime={now.toISOString()}>{now.toLocaleTimeString("it-IT", getClockOptions(prefs))}</time>;
 }
 
 export default function App() {
@@ -64,31 +74,30 @@ export default function App() {
     return () => window.removeEventListener("keydown", shortcut);
   }, []);
   return <div className="flex h-full">
-    <aside className={"hidden shrink-0 flex-col border-r border-line bg-panel px-2 py-3 md:flex " + (compact ? "w-16" : "nexus-sidebar-expanded")}>
-      <div className={"mb-3 flex items-center " + (compact ? "justify-center" : "justify-between pl-2.5")}>
-        {!compact && <Link to="/" className="font-semibold tracking-tight">NEXUS <span className="text-accent">LIFE OS</span></Link>}
-        <button className={iconButton} title={compact ? "Espandi sidebar" : "Riduci sidebar"} aria-label={compact ? "Espandi sidebar" : "Riduci sidebar"}
-          aria-expanded={!compact} onClick={() => setPrefs({ compactSidebar: !compact })}>{compact ? <PanelLeftOpen size={18}/> : <PanelLeftClose size={18}/>}</button>
-      </div>
+    <aside className={"shell-sidebar shrink-0 flex-col border-r border-line bg-panel " + (compact ? "w-16" : "nexus-sidebar-expanded")}>
+      <Link to="/" className="shell-brand" aria-label="NEXUS · Command Center"><Hexagon size={20} aria-hidden="true"/>{!compact && "NEXUS"}</Link>
       <nav aria-label="Sezioni" className="min-h-0 flex-1 overflow-y-auto">
         {!!favorites.length && <div className="mb-2 border-b border-line pb-2">{!compact && <p className="px-2.5 py-1 text-xs text-mute">Preferiti</p>}{favorites.map(item => <SectionLink key={item.path} item={item} compact={compact}/>)}</div>}
         {Array.from(groups,([name,rows])=><div key={name} role="group" aria-label={name||"Moduli"}>
           {!!name && !compact && <h2 className="mt-3 px-2.5 text-xs font-medium text-mute">{name}</h2>}
           {rows.map(item=><SectionLink key={item.path} item={item} compact={compact}/>)}</div>)}
       </nav>
-      <div className="mt-2 border-t border-line pt-2">
+      <div className="shell-footer mt-2 border-t border-line pt-2">        <button className={iconButton+" w-full gap-2 text-sm"} title={compact ? "Espandi sidebar" : "Riduci sidebar"} aria-label={compact ? "Espandi sidebar" : "Riduci sidebar"}
+          aria-expanded={!compact} onClick={() => setPrefs({ compactSidebar: !compact })}>{compact ? <PanelLeftOpen size={18}/> : <PanelLeftClose size={18}/>}{!compact && "Comprimi"}</button>
         <NavLink to="/menu" title="Personalizza menu" aria-label="Personalizza menu" className={iconButton + " w-full gap-2 " + (compact ? "" : "justify-start px-2.5 text-sm")}><ListFilter size={17}/>{!compact && "Personalizza menu"}</NavLink>
         <button onClick={logout} title="Esci" aria-label="Esci" className={iconButton + " w-full gap-2 " + (compact ? "" : "justify-start px-2.5 text-sm")}><LogOut size={17}/>{!compact && "Esci"}</button>
       </div>
     </aside>
     <div className="flex min-w-0 flex-1 flex-col">
-      <header className="flex shrink-0 items-center gap-1 border-b border-line px-3 py-1.5 pt-[max(0.375rem,env(safe-area-inset-top))] md:px-6">
-        <span className="mr-auto truncate text-sm font-semibold">{active?.label ?? (pathname === "/menu" ? "Menu" : "NEXUS LIFE OS")}</span>
-        <button className={iconButton + " gap-2 px-2 text-sm"} onClick={() => setPalette(true)} aria-label="Cerca e apri comandi rapidi" title="Comandi rapidi (Ctrl/⌘ K)"><Search size={18}/><span className="hidden md:inline">Cerca</span><kbd className="hidden text-xs md:inline">Ctrl/⌘ K</kbd></button>
-        <NavLink to="/notifications" title="Notifiche" aria-label="Notifiche" className={iconButton + " gap-1"}><Bell size={18}/><NotificationBadge /></NavLink>
-        <button onClick={() => openQuickCapture()} aria-label="Acquisizione rapida" title="Acquisizione rapida" className="inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-lg bg-accent px-3 font-semibold text-black"><Plus size={18}/><span className="hidden text-sm sm:inline">Acquisisci</span></button>
+      <header className="shell-top">
+        <span className="shell-crumb"><span>NEXUS / </span><b>{active?.label ?? (pathname === "/menu" ? "Menu" : "NEXUS LIFE OS")}</b></span>
+        <button className="shell-search" onClick={() => setPalette(true)} aria-label="Cerca e apri comandi rapidi" title="Comandi rapidi (Ctrl/⌘ K)"><Search size={16}/><span>Cerca ovunque…</span><kbd>Ctrl K</kbd></button>
+        <ShellClock/><span id="shell-sync"/>
+        <NavLink to="/notifications" title="Notifiche" aria-label="Notifiche" className="shell-action"><Bell size={16}/><NotificationBadge /></NavLink>
+        <button onClick={() => openQuickCapture()} aria-label="Acquisizione rapida" title="Acquisizione rapida" className="shell-action"><Plus size={17}/></button>
+        <NavLink to="/settings" className="shell-account" aria-label="Preferenze del workspace" title="Preferenze del workspace"><Settings2 size={16}/></NavLink>
       </header>
-      <main className="min-h-0 min-w-0 flex-1 overflow-y-auto p-4 pb-[calc(5.5rem+env(safe-area-inset-bottom))] md:p-8">
+      <main className="shell-main min-h-0 min-w-0 flex-1 overflow-y-auto">
         <CloudSync><PageLayout><Suspense fallback={<p role="status">Caricamento sezione…</p>}><Routes>
           <Route path="/" element={<Dashboard />} />
           <Route path="/life/*" element={<Planner />} />
@@ -115,7 +124,7 @@ export default function App() {
         </Routes></Suspense></PageLayout></CloudSync>
       </main>
     </div>
-    <nav aria-label="Navigazione mobile" className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-panel/95 backdrop-blur md:hidden" style={{ paddingBottom: "env(safe-area-inset-bottom)" }}>
+    <nav aria-label="Navigazione mobile" className="shell-mobile fixed inset-x-0 bottom-0 z-20 border-t border-line bg-panel/95 backdrop-blur" style={{ paddingBottom: "env(safe-area-inset-bottom)" }}>
       <div className="mx-auto flex max-w-md items-stretch px-1">{[...BOTTOM.filter(path=>!hiddenTabs.includes(path)).map(path => all.find(item => item.path === path)!), { path: "/menu", label: "Menu", icon: Menu }].map(({ path, icon: Icon, label }) =>
         <NavLink key={path} to={path} end={path === "/"} aria-label={label} className={({ isActive }) => "flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 text-[11px] " + (isActive ? "text-accent" : "text-mute")}>
           <Icon size={19}/>{path === "/" && !navigation[path]?.label ? "Home" : label}

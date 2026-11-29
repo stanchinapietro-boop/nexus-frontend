@@ -85,6 +85,22 @@ export default function SettingsPage() {
       <label className="mt-3 block">Cerca impostazioni<input className={field+" mt-1"} value={search} type="search" onChange={e=>setSearch(e.target.value)} /></label></header>
     {query && !Object.keys(searchTerms).some(title=>matches(title,query)) && <p role="status">Nessuna impostazione corrispondente.</p>}
     {!prefsSaved() && <p role="alert" className="text-amber-300">Il browser ha bloccato il salvataggio delle preferenze.</p>}
+    <Panel title="Aspetto e navigazione">
+      <div className="theme-swatches" role="group" aria-label="Preset tema">{Object.entries(themes).map(([id,[name,accent]])=>
+        <button key={id} aria-pressed={prefs.theme===id} onClick={()=>{if(isTheme(id))setPrefs({theme:id,accent,colors:{}});}}>
+          <i style={{background:accent}}/>{name}</button>)}</div>
+      <label className="block">Tema<select aria-label="Tema" className={field} value={prefs.theme} onChange={e => {
+        const id = e.target.value;
+        if (isTheme(id)) setPrefs({ theme: id, accent: themes[id][1], colors: {} });
+      }}>
+        {Object.entries(themes).map(([id, [label]]) => <option key={id} value={id}>{label}</option>)}</select></label>
+      <div className="grid gap-4 sm:grid-cols-2"><label className="flex items-center justify-between gap-3">Colore principale<input aria-label="Colore principale" type="color" value={prefs.accent}
+        className="h-10 w-14" onChange={e => setPrefs({ accent: e.target.value })} /></label>
+        <label className="space-y-1"><span>Spaziatura dashboard</span><select className={field} value={prefs.density} onChange={e => setPrefs({ density: e.target.value === "compact" ? "compact" : "standard" })}>
+          <option value="standard">Standard</option><option value="compact">Compatta</option></select></label></div>
+      <div><Link className={button} to="/menu">Gestisci i moduli e i preferiti</Link></div>
+    </Panel>
+    <Panel title="Editor dei temi"><ThemeLibrary/></Panel>
     <Panel title="Data e ora del Command Center">
       <div className="grid gap-4 sm:grid-cols-2">
         <label className="space-y-1"><span>Formato data</span><select className={field} value={prefs.dateFormat} onChange={e => setPrefs({ dateFormat: e.target.value === "numeric" ? "numeric" : "long" })}>
@@ -107,19 +123,6 @@ export default function SettingsPage() {
       <p className="text-sm text-mute">{now.toLocaleDateString("it-IT", getDateOptions(prefs))} · {now.toLocaleTimeString("it-IT", getClockOptions(prefs))} · {prefs.timeZone || Intl.DateTimeFormat().resolvedOptions().timeZone}</p>
     </Panel>
     <Panel title="Workspace"><WorkspaceSettings key={prefs.activeProfile}/></Panel>
-    <Panel title="Aspetto e navigazione">
-      <label className="block">Tema<select aria-label="Tema" className={field} value={prefs.theme} onChange={e => {
-        const id = e.target.value;
-        if (isTheme(id)) setPrefs({ theme: id, accent: themes[id][1], colors: {} });
-      }}>
-        {Object.entries(themes).map(([id, [label]]) => <option key={id} value={id}>{label}</option>)}</select></label>
-      <div className="grid gap-4 sm:grid-cols-2"><label className="flex items-center justify-between gap-3">Colore principale<input aria-label="Colore principale" type="color" value={prefs.accent}
-        className="h-10 w-14" onChange={e => setPrefs({ accent: e.target.value })} /></label>
-        <label className="space-y-1"><span>Spaziatura dashboard</span><select className={field} value={prefs.density} onChange={e => setPrefs({ density: e.target.value === "compact" ? "compact" : "standard" })}>
-          <option value="standard">Standard</option><option value="compact">Compatta</option></select></label></div>
-      <div><Link className={button} to="/menu">Gestisci i moduli e i preferiti</Link></div>
-    </Panel>
-    <Panel title="Editor dei temi"><ThemeLibrary/></Panel>
     <Panel title="Stile del workspace"><VisualSettings/></Panel>
     <Panel title="Profili personali"><InterfaceProfiles/></Panel>
     <Panel title="Dashboard"><DashboardControls key={prefs.activeProfile} /></Panel>

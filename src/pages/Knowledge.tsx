@@ -66,7 +66,7 @@ export default function Knowledge() {
   const term = query.trim().toLocaleLowerCase("it");
   const visible = notes.filter(note => (!selectedId || selectedId === String(note.id)) && (note.title + " " + note.content).toLocaleLowerCase("it").includes(term));
   return <section className="mx-auto max-w-3xl space-y-5">
-    <header className="flex items-center justify-between gap-3">
+    <header className="nexus-report-header flex flex-wrap items-center justify-between gap-3">
       <h1 className="text-3xl font-semibold">Second Brain</h1>
       {!draft && !loading && <button className={button} disabled={busy} onClick={() => setDraft({ title: "", content: "" })}>Nuova nota</button>}
     </header>

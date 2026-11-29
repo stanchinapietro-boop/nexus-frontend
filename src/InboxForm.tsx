@@ -17,11 +17,12 @@ function requestId() {
 type Props = {
   item?: InboxItem;
   onSave: (values: InboxFields, token: string) => Promise<void>;
-  onCancel: () => void;
+  onCancel?: () => void;
+  inline?: boolean;
   onBusy?: (busy: boolean) => void;
 };
 
-export default function InboxForm({ item, onSave, onCancel, onBusy }: Props) {
+export default function InboxForm({ item, onSave, onCancel, onBusy, inline = false }: Props) {
   const [title, setTitle] = useState(item?.title ?? "");
   const [content, setContent] = useState(item?.content ?? "");
   const [kind, setKind] = useState<InboxKind | "">(item?.kind ?? "");
@@ -63,12 +64,12 @@ export default function InboxForm({ item, onSave, onCancel, onBusy }: Props) {
     }
   }
 
-  return <form onSubmit={submit} className="space-y-4">
+  return <form onSubmit={submit} className={inline ? "command-capture" : "space-y-4"}>
     <fieldset disabled={busy} className="space-y-3">
       {item && <label className="block">Titolo<input className={inputClass} required autoFocus maxLength={200} value={title} onChange={e => setTitle(e.target.value)} /></label>}
-      <label className="block">Contenuto<textarea className={inputClass} autoFocus={!item} required={!item} rows={4} maxLength={20000}
+      <label className="block">Contenuto<textarea className={inputClass} autoFocus={!item && !inline} required={!item} rows={inline ? 2 : 4} maxLength={20000}
         value={content} onChange={e => setContent(e.target.value)} placeholder="Cosa vuoi ricordare?" /></label>
-      <details open={item ? true : undefined}><summary className="cursor-pointer py-1 text-sm font-medium text-accent">Dettagli facoltativi</summary>
+      <details open={item || inline ? true : undefined}><summary className="cursor-pointer py-1 text-sm font-medium text-accent">Dettagli facoltativi</summary>
         <div className="mt-2 grid gap-3 sm:grid-cols-2">
           <label className="block">Tipo<select className={inputClass} value={kind} onChange={e => setKind(e.target.value as InboxKind | "")}>
             <option value="">Da classificare</option>{Object.entries(kindLabels).map(([key, value]) => <option key={key} value={key}>{value}</option>)}</select></label>
@@ -81,7 +82,7 @@ export default function InboxForm({ item, onSave, onCancel, onBusy }: Props) {
     {error && <p role="alert" className="text-sm text-red-400">{error}</p>}
     <div className="flex flex-wrap gap-2">
       <button className={submitClass} disabled={busy || (!item && !content.trim())}>{busy ? "Salvataggio…" : item ? "Salva modifiche" : "Salva in Inbox"}</button>
-      <button type="button" className={buttonClass} disabled={busy} onClick={onCancel}>Annulla</button>
+      {onCancel && <button type="button" className={buttonClass} disabled={busy} onClick={onCancel}>Annulla</button>}
     </div>
   </form>;
 }

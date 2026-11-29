@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, useSearchParams } from "react-router-dom";
+import {req} from "../api";
 import { projects, projectStates, type Project, type ProjectFields } from "../coreRecords";
 const blank: ProjectFields = { title:"", description:"", status:"idea", progress:0, milestone:"", target_date:null };
 const input = "mt-1 block w-full rounded-lg border border-line bg-ink p-2";
@@ -37,9 +38,19 @@ export default function Projects() {
     try { await projects.remove(project.id); setRows(old => (old ?? []).filter(p=>p.id!==project.id)); setParams({}); }
     catch { setError("Eliminazione non riuscita."); } finally { setBusy(false); }
   }
+  const [board,setBoard]=useState(false);
+  async function move(project:Project,status:Project["status"]) {
+    if(busy || status===project.status)return;
+    setBusy(true);setError("");
+    try {
+      const next=await req<Project>("/projects/"+project.id+"/status",{method:"PATCH",body:JSON.stringify({expected:project.status,status})});
+      setRows(old=>old?.map(p=>p.id===next.id?next:p)??[next]);
+    } catch {setError("Spostamento non confermato. Ricarica la bacheca prima di riprovare.");}
+    finally {setBusy(false);}
+  }
   const visible = rows?.filter(p=>!params.get("id") || String(p.id)===params.get("id"));
-  return <section className="mx-auto max-w-3xl space-y-4"><header className="flex flex-wrap items-center justify-between gap-3">
-    <h1 className="text-3xl font-semibold">Progetti</h1>
+  return <section className="mx-auto max-w-[920px] space-y-4"><header className="nexus-report-header flex flex-wrap items-center justify-between gap-3">
+    <div><span className="command-date">Project OS</span><h1>Progetti</h1></div>
     {!draft && <button className={button} disabled={busy} onClick={()=>{setEditId(null);setDraft({...blank});}}>Nuovo progetto</button>}</header>
     {error && <p role="alert">{error} <button className="text-accent" onClick={()=>{setError("");setRetry(v=>v+1);}}>Riprova</button></p>}
     {draft ? <form onSubmit={save} className="rounded-xl border border-line bg-panel p-5"><fieldset disabled={busy} className="space-y-3">
@@ -54,7 +65,18 @@ export default function Projects() {
       {params.has("id") && <Link className="text-accent" to="/projects">Tutti i progetti</Link>}
       {!rows && !error && <p role="status">Caricamento…</p>}
       {visible?.length===0 && <p className="text-mute">{params.has("id")?"Progetto non disponibile.":"Nessun progetto registrato."}</p>}
-      {visible?.map(p=><article key={p.id} className="space-y-2 rounded-xl border border-line bg-panel p-4">
+      {!params.has("id") && <div className="flex gap-2" role="group" aria-label="Visualizzazione progetti">
+        <button className={button} aria-pressed={!board} onClick={()=>setBoard(false)}>Elenco</button>
+        <button className={button} aria-pressed={board} onClick={()=>setBoard(true)}>Kanban</button></div>}
+      {board && !params.has("id") && rows ? <div className="project-board">{(Object.keys(projectStates) as Project["status"][]).map(status=>
+        <section key={status} className="bg-panel" onDragOver={e=>{if(!busy && e.dataTransfer.types.includes("application/x-nexus-project"))e.preventDefault();}}
+          onDrop={e=>{e.preventDefault();const project=rows.find(p=>String(p.id)===e.dataTransfer.getData("application/x-nexus-project"));if(project)void move(project,status);}}>
+          <h2>{projectStates[status]} <small>{rows.filter(p=>p.status===status).length}</small></h2>
+          {rows.filter(p=>p.status===status).map(p=><article key={p.id} draggable={!busy} onDragStart={e=>e.dataTransfer.setData("application/x-nexus-project",String(p.id))}>
+            <Link to={"/projects?id="+p.id}>{p.title}</Link><progress aria-label="Avanzamento" value={p.progress} max={100}/>
+            <select aria-label={"Sposta "+p.title} disabled={busy} value={p.status} onChange={e=>void move(p,e.target.value as Project["status"])}>
+              {Object.entries(projectStates).map(([id,label])=><option value={id} key={id}>{label}</option>)}</select>
+          </article>)}</section>)}</div> : visible?.map(p=><article key={p.id} className="space-y-2 rounded-xl border border-line bg-panel p-4">
         <h2 className="break-words font-semibold">{p.title}</h2><p className="text-sm text-mute">{projectStates[p.status]} · {p.progress}%</p>
         <progress aria-label="Avanzamento" max={100} value={p.progress} className="w-full accent-accent"/>
         {p.description && <p className="whitespace-pre-wrap break-words">{p.description}</p>}
