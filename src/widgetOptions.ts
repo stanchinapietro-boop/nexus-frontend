@@ -4,6 +4,10 @@ export type WidgetOptions = {
   query?: string;
   order?: "source" | "title" | "reverse";
   limit?: number;
+  dataSource?: "notes" | "events" | "projects";
+  chartStyle?: "bars" | "line" | "table";
+  chartDays?: 7 | 14 | 30;
+  refreshSeconds?: 0 | 60 | 300 | 900;
 };
 export type WidgetSettings = Record<string, WidgetOptions>;
 
@@ -18,6 +22,10 @@ export function readWidgetSettings(value:unknown, ids:readonly string[]):WidgetS
     if (typeof raw.query==="string" && raw.query.length<=100) options.query=raw.query;
     if (["source","title","reverse"].includes(raw.order)) options.order=raw.order;
     if (Number.isInteger(raw.limit) && raw.limit>=1 && raw.limit<=50) options.limit=raw.limit;
+    if (["notes","events","projects"].includes(raw.dataSource)) options.dataSource=raw.dataSource;
+    if (["bars","line","table"].includes(raw.chartStyle)) options.chartStyle=raw.chartStyle;
+    if ([7,14,30].includes(raw.chartDays)) options.chartDays=raw.chartDays;
+    if ([0,60,300,900].includes(raw.refreshSeconds)) options.refreshSeconds=raw.refreshSeconds;
     result[id]=options;
   }
   return result;

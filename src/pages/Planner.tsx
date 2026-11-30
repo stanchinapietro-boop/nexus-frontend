@@ -1,3 +1,5 @@
+import {Clock3, Target, Sparkles} from "lucide-react";
+import ModuleHeader from "../ModuleHeader";
 import { useEffect,useState } from "react";
 import { Link,useSearchParams } from "react-router-dom";
 import { localDay } from "../schoolAgenda";
@@ -46,9 +48,20 @@ export default function Planner({legacy=false,assistant=false,goalsPage=false}:{
  const navigate=(t:string,d=day)=>setParams({tab:t,giorno:d});
  useEffect(()=>{let live=true;setError("");load(day).then(d=>{if(live)setData(d);}).catch((e:Error)=>{if(live){setData(null);setError(e.message);}});return()=>{live=false;};},[day,rev]);
  async function run(fn:()=>Promise<unknown>){if(busy)return false;setBusy(true);setError("");try{await fn();setData(await load(day));return true;}catch(e){setError((e as Error).message);return false;}finally{setBusy(false);}}
- const header=<header className="nexus-report-header flex flex-wrap items-end justify-between gap-3"><div><span className="command-date">{goalsPage?"Traguardi personali":assistant?"NEXUS CORE":"Il tuo tempo"}</span><h1 className="text-3xl font-semibold">{goalsPage?"Goals":assistant?"AI Assistant":"Life Planner"}</h1><p className="text-mute">{new Date().getHours()<13?"Buongiorno":new Date().getHours()<18?"Buon pomeriggio":"Buonasera"} · {new Date(day+"T12:00").toLocaleDateString("it-IT",{weekday:"long",day:"numeric",month:"long"})} · settimana del {monday(day)}</p></div>
- <label>Data del piano<input type="date" className={field} value={day} onChange={e=>e.target.value&&navigate(tab,e.target.value)}/></label></header>;
- if(!data||data.day!==day)return <section>{header}{error?<p role="alert">{error} <button className={btn} onClick={()=>bump(v=>v+1)}>Riprova</button></p>:<p role="status">Caricamento del piano…</p>}</section>;
+ const selected=data?.day===day?data:null;
+ const metrics=assistant?undefined:goalsPage?[
+   {label:"Attivi",value:selected?.sources.goals.filter(g=>g.active && g.progress!==100).length??null},
+   {label:"Raggiunti",value:selected?.sources.goals.filter(g=>g.progress===100).length??null},
+ ]:[
+   {label:"Blocchi",value:selected?.blocks.length??null},{label:"Abitudini",value:selected?.sources.habits.length??null},
+ ];
+ const header=<ModuleHeader icon={goalsPage?Target:assistant?Sparkles:Clock3} title={goalsPage?"Goals":assistant?"AI Assistant":"Life Planner"}
+   eyebrow={goalsPage?"Obiettivi e abitudini":assistant?"NEXUS CORE":"Il tuo tempo"}
+   description={goalsPage?"Obiettivi, milestone e progetti collegati.":assistant?"Pianificazione e conversazione con i dati che scegli.":"Settimana, blocchi di tempo e abitudini."}
+   metrics={metrics}/>;
+ const dateControl=<label className="ml-auto flex w-fit flex-wrap items-center gap-2">Data del piano<input type="date" className={field+" !w-auto"} value={day}
+   onChange={e=>e.target.value&&navigate(tab,e.target.value)}/></label>;
+ if(!data||data.day!==day)return <section className="mx-auto max-w-[920px]">{header}{error?<p role="alert">{error} <button className={btn} onClick={()=>bump(v=>v+1)}>Riprova</button></p>:<p role="status">Caricamento del piano…</p>}</section>;
  const d=data,s=d.sources;
  const items:Item[]=[...s.items,...(tick.data?.tasks??[]).map(t=>({key:"tt-"+t.project_id+"-"+t.id,title:t.title,source:"TickTick",to:"/tasks",due:t.due_date,done:false,important:t.priority>=3,task:true,complete:async()=>{await tt.complete(t.project_id,t.id);await tick.load();}}))];
  const place=(k:string)=>d.placement.find(p=>p.key===k)??emptyPlace(k);
@@ -67,8 +80,8 @@ export default function Planner({legacy=false,assistant=false,goalsPage=false}:{
  function row(x:Item){return <article key={x.key} className="min-w-0 break-words border-t border-line py-2"><Link to={x.to} className="font-medium">{x.title}</Link><p className="text-sm text-mute">{x.source}{x.due?" · "+x.due:""}{x.done?" · completato":""}</p>
  <div className="flex flex-wrap gap-1">{!x.done&&x.complete&&<button className={btn} onClick={()=>run(x.complete!)}>Completa</button>}{!x.done&&<button className={btn} onClick={()=>{setFocusKey(x.key);navigate("focus");}}>Focus</button>}</div>
  <Organize items={items} item={x} p={place(x.key)} areas={d.areas} save={v=>{const {key,...body}=v;void run(()=>write("placements/"+encodeURIComponent(key),"PUT",body));}}/></article>;}
- return <section className="mx-auto min-w-0 max-w-5xl space-y-4">{header}
- {assistant || goalsPage ? <Link to={"/life?giorno="+day} className={btn}>Apri Life Planner</Link> : <nav aria-label="Sezioni Life Planner" className="flex flex-wrap gap-1">{tabs.map(([k,v])=><Link key={k} to={"/life?tab="+k+"&giorno="+day} aria-current={tab===k?"page":undefined} className={btn+(tab===k?" border-accent text-accent":"")}>{v}</Link>)}{legacy&&<Link className={btn} to="/life/archivio">Altre sezioni Life</Link>}</nav>}
+ return <section className="mx-auto min-w-0 max-w-[920px] space-y-4">{header}{dateControl}
+ {assistant || goalsPage ? <Link to={"/life?giorno="+day} className={btn}>Apri Life Planner</Link> : <nav aria-label="Sezioni Life Planner" className="module-tabs">{tabs.map(([k,v])=><Link key={k} to={"/life?tab="+k+"&giorno="+day} aria-current={tab===k?"page":undefined} className={btn+(tab===k?" border-accent text-accent":"")}>{v}</Link>)}{legacy&&<Link className={btn} to="/life/archivio">Altre sezioni Life</Link>}</nav>}
  {error&&<p role="alert" className="rounded border border-red-400 p-2">{error} <button className={btn} onClick={()=>bump(v=>v+1)}>Ricarica dati</button></p>}
  {(s.missing.length>0||tick.error)&&<p role="status">Fonti indisponibili: {[...s.missing,...(tick.error?["TickTick"]:[])].join(", ")}.</p>}{tick.status&&!tick.status.connected&&<Link className="text-sm text-accent" to="/tasks">TickTick da collegare in Tasks</Link>}
  <fieldset disabled={busy} className="min-w-0 space-y-4">

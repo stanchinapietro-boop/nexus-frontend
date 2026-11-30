@@ -1,3 +1,4 @@
+import {quickActions,type QuickAction} from "./quickActions";
 import { readWidgetSettings, type WidgetSettings } from "./widgetOptions";
 import { applyTheme, isTheme, validColors, validSavedTheme, type Colors, type SavedTheme, themes, type ThemeId } from "./themes";
 import { useSyncExternalStore } from "react";
@@ -15,10 +16,11 @@ export const widgetNames = {
   capture: "Acquisizione rapida",
   notes: "Note recenti",
   history: "Attività recente",
-  chart: "Note negli ultimi sette giorni",
+  chart: "Grafico attività",
   modules: "Panoramica moduli",
   projects: "Progetti in corso",
   upcoming: "Prossimi eventi",
+  timeline: "Timeline di oggi",
   ai: "Stato AI",
   insights: "Avanzamento scolastico",
   clock:"Orologio", exams:"Prossimi esami", balance:"Saldo conti", income:"Entrate del mese",
@@ -32,6 +34,7 @@ export type WidgetFormat=keyof typeof widgetFormats;
 type WidgetFormats=Partial<Record<WidgetInstance,WidgetFormat | FreeSize>>;
 export const allWidgets = Object.keys(widgetNames) as WidgetId[];
 export const defaultWidgets:WidgetId[]=["capture","focus","notes","tasks","school","upcoming","projects","history","chart","modules","ai","insights"];
+export const starterWidgets:WidgetId[]=[...defaultWidgets.slice(0,3),"timeline",...defaultWidgets.slice(3)];
 export const widgetLimit = 128;
 export function widgetType(id: WidgetInstance): WidgetId {
   return id.split("~")[0] as WidgetId;
@@ -43,6 +46,7 @@ type FlatPrefs = {
   cardLayouts: CardLayouts;
   reminderTemplates: ReminderTemplate[];
   navigation: Navigation;
+  quickActions: QuickAction[];
   recentColors:string[];
   tasksView:string;tasksUrgency:number;
   theme: ThemeId;
@@ -73,14 +77,14 @@ export const defaultWide: WidgetId[] = ["history"];
 const defaults: FlatPrefs = {
   visual: defaultVisual,
   pageLayouts:{}, cardLayouts:{},reminderTemplates:[],
-  navigation:{},
+  navigation:{},quickActions:[],
   recentColors:[],
   tasksView:"all",tasksUrgency:1,
   colors: {}, savedThemes: [],
   theme: "dark", badges: true, quietFrom: "", quietTo: "",
   accent: themes.dark[1], hiddenTabs: [], hiddenWidgets: [],
   compactSidebar: false, favoritePaths: [], navOrder: [], recentCommands: [],
-  dashboardOrder: defaultWidgets, dashboardHidden: [], dashboardWide: defaultWide, dashboardSizes:{}, widgetSettings:{},
+  dashboardOrder: starterWidgets, dashboardHidden: [], dashboardWide: defaultWide, dashboardSizes:{}, widgetSettings:{},
   density: "standard", timeZone: "", clock: "system", dateFormat: "long",
 };
 
@@ -104,7 +108,7 @@ function validTime(value: unknown): value is string {
 function decodeFlat(value: unknown): FlatPrefs {
   if (!value || typeof value !== "object" || Array.isArray(value)) return defaults;
   const data = value as Record<string, unknown>;
-  const requested = widgetIds(data.dashboardOrder);
+  const requested = Array.isArray(data.dashboardOrder) ? widgetIds(data.dashboardOrder) : starterWidgets;
   const required=(id:WidgetInstance)=>defaultWidgets.includes(id as WidgetId);
   const extras=new Set(requested.filter(id=>!required(id)).slice(0,widgetLimit-defaultWidgets.length));
   const order=requested.filter(id=>required(id)||extras.has(id));
@@ -121,6 +125,7 @@ function decodeFlat(value: unknown): FlatPrefs {
     pageLayouts:decodePageLayouts(data.pageLayouts),cardLayouts:decodeCards(data.cardLayouts),
     reminderTemplates:readTemplates(data.reminderTemplates),
     navigation:decodeNavigation(data.navigation),
+    quickActions:strings(data.quickActions).filter((id):id is QuickAction=>quickActions.some(a=>a.id===id)),
     recentColors: strings(data.recentColors).filter(v=>/^#[0-9a-f]{6}$/i.test(v)).slice(0,8),
     tasksView: typeof data.tasksView==="string"?data.tasksView:"all",
     tasksUrgency: [0,1,2,3,7].includes(Number(data.tasksUrgency))?Number(data.tasksUrgency):1,
@@ -145,7 +150,7 @@ function decodeFlat(value: unknown): FlatPrefs {
   };
 }
 const profileKeys = ["visual", "theme", "accent", "colors", "compactSidebar", "favoritePaths", "navOrder", "hiddenTabs",
-  "dashboardOrder", "dashboardHidden", "dashboardWide", "dashboardSizes", "widgetSettings", "pageLayouts", "cardLayouts", "navigation", "density"] as const;
+  "dashboardOrder", "dashboardHidden", "dashboardWide", "dashboardSizes", "widgetSettings", "pageLayouts", "cardLayouts", "navigation", "quickActions", "density"] as const;
 type Appearance = Pick<FlatPrefs, typeof profileKeys[number]>;
 export type Workspace = { id: string; name: string; appearance: Appearance };
 export type InterfaceProfile=Workspace & {workspaceId:string};

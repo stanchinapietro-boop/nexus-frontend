@@ -1,3 +1,4 @@
+import {quickActions} from "../quickActions";
 import {weekSummary,type WeekSummary} from "../planner";
 import { useEffect, useState } from "react";
 import { House } from "lucide-react";
@@ -5,6 +6,7 @@ import { Link } from "react-router-dom";
 import { academic, api, eur, fin, type Note, type StudyTask, type Summary } from "../api";
 import { events, projects, projectStates, type LifeEvent, type Project } from "../coreRecords";
 import DashboardLayout from "../DashboardLayout";
+import DashboardChart from "./DashboardChart";
 import AssistantWidget from "../AssistantWidget";
 import LifeWidget from "./LifeWidget";
 import { widgetRows } from "../widgetOptions";
@@ -19,7 +21,7 @@ import { TodayTasks, useTasks } from "./Tasks";
 const panel = "rounded-xl border border-line bg-panel p-4 sm:p-5";
 const action = "text-sm font-medium text-accent underline-offset-4 hover:underline";
 const commandViews: Record<string, Record<string, WidgetId[] | undefined>> = {
-  Oggi: { Panoramica: undefined, Priorità: ["focus","tasks","deadlines","insights"], Agenda: ["upcoming","school","habits","clock"] },
+  Oggi: { Panoramica: undefined, Priorità: ["focus","tasks","deadlines","insights"], Agenda: ["timeline","upcoming","school","habits","clock"] },
   Settimana: { Scuola: ["school","exams","deadlines","insights","focus"], Progetti: ["projects","goals","history"] },
   Moduli: { Recenti: ["history","notes","chart","capture"], Collegati: ["modules","projects","upcoming","balance","income","spending","health"] },
   Insight: { AI: ["ai"], Andamento: ["chart","insights","habits","goals"] },
@@ -50,30 +52,6 @@ function PlannerWeek({today}:{today:string}){
   useEffect(()=>{let active=true;weekSummary(today).then(v=>{if(active)setSummary(v);}).catch(()=>{if(active)setFailed(true);});return()=>{active=false;};},[today]);
   return <div className={panel}><Link className={action} to="/life?tab=settimana">La settimana nel Planner</Link>
     {summary?<p className="mt-2 text-sm">{summary.weekly_objectives_done} / {summary.weekly_objectives} obiettivi · {summary.habit_completions} abitudini completate · {summary.focus_minutes} min di focus</p>:<p>{failed?"Riepilogo indisponibile.":"Caricamento…"}</p>}</div>;
-}
-
-function NoteHistory({ notes, today }: { notes: Note[]; today: string }) {
-  const prefs = usePrefs();
-  const counts = new Map<string, number>();
-  for (const note of notes) {
-    const raw = note.created_at;
-    // SQLite serializza senza offset i timestamp UTC delle installazioni locali.
-    const created = new Date(/(?:Z|[+-]\d{2}:\d{2})$/i.test(raw) ? raw : raw + "Z");
-    if (Number.isFinite(created.getTime())) {
-      const day = displayDay(created, prefs);
-      counts.set(day, (counts.get(day) ?? 0) + 1);
-    }
-  }
-  const days = Array.from({ length: 7 }, (_, i) => {
-    const day = new Date(today + "T12:00:00");
-    day.setDate(day.getDate() - 6 + i);
-    return { day, count: counts.get(localDay(day)) ?? 0 };
-  });
-  const max = Math.max(1, ...days.map(row => row.count));
-  return <ol className="mt-4 grid grid-cols-7 gap-1" aria-label="Note create negli ultimi sette giorni">{days.map(({ day, count }) => <li key={localDay(day)} className="text-center text-xs">
-    <span>{count}</span><div className="mx-auto flex h-12 w-3 items-end"><div className="w-full rounded-t bg-accent" style={{height: (100 * count / max) + "%"}} /></div>
-    <time dateTime={localDay(day)} className="text-mute">{day.toLocaleDateString("it-IT", { weekday: "short" })}</time>
-  </li>)}</ol>;
 }
 
 function WeeklyProgress({ tasks, day }: { tasks: StudyTask[]; day: string }) {
@@ -146,8 +124,13 @@ export default function Dashboard() {
         <span className="block break-words font-medium">{entry.title}</span><span className="text-sm text-mute">{[entry.date === today ? "Oggi" : new Date(entry.date + "T12:00:00").toLocaleDateString("it-IT", { weekday: "short", day: "numeric", month: "short" }), entry.type, entry.course].filter(Boolean).join(" · ")}</span>
       </Link></li>)}</ul>}
   </section>;
-  const eventCount = personalEvents?.filter(event =>
-    displayDay(new Date(event.starts_at),prefs)<=today && displayDay(new Date(event.ends_at || event.starts_at),prefs)>=today).length;
+  const todayEvents = personalEvents?.filter(event => {
+    const start=new Date(event.starts_at);
+    const end=event.ends_at?new Date(Math.max(start.getTime(),Date.parse(event.ends_at)-1)):start;
+    return displayDay(start,prefs)<=today && displayDay(end,prefs)>=today;
+  });
+  const eventCount=todayEvents?.length;
+  const todayEntries=(rows?.entries??[]).filter(entry=>entry.date===today);
   const future = rows?.entries.filter(entry=>!entry.completed && entry.date>today).length;
   return <div className="nexus-command">
     <header className="nexus-report-header command-hero">
@@ -159,6 +142,10 @@ export default function Dashboard() {
       <dl className="command-totals"><div><dt>Task scuola oggi</dt><dd>{rows ? dueToday.length : "—"}</dd></div>
         <div><dt>Eventi oggi</dt><dd>{eventCount ?? "—"}</dd></div></dl>
     </header>
+    {!!prefs.quickActions.length && <nav aria-label="Azioni rapide del workspace" className="flex flex-wrap gap-2">{prefs.quickActions.map(key=>{
+      const action=quickActions.find(row=>row.id===key)!;
+      return <Link className="rounded-lg border border-line bg-panel px-3 py-2 text-sm hover:border-accent" key={key} to={action.path}>{action.label}</Link>;
+    })}</nav>}
     <div className="command-segments" role="group" aria-label="Vista Command Center">{Object.keys(commandViews).map(name=>
       <button key={name} aria-pressed={view===name} onClick={()=>{setView(name);setFilter(Object.keys(commandViews[name])[0]);}}>{name}</button>)}</div>
     <DashboardLayout selection={commandViews[view][filter]} filters={<div className="flex flex-wrap gap-2" role="group" aria-label="Filtra widget">
@@ -189,7 +176,19 @@ export default function Dashboard() {
           <Link className="block break-words py-2 hover:text-accent" to={"/knowledge?nota=" + note.id}>{note.title}</Link></li>)}</ul></>}
       </section>,
       history: <ActivityFeed/>,
-      chart: <section className={panel}><h2 className="font-semibold">Note create negli ultimi 7 giorni</h2>{noteRows ? <NoteHistory notes={noteRows} today={today}/> : unavailable(Boolean(notes))}</section>,
+      timeline: <section className={panel}><h2 className="font-semibold">Timeline di oggi</h2>
+        {(!todayEvents || !rows) && unavailable(Boolean(!todayEvents && eventRows || !rows && school))}
+        {todayEvents?.length===0 && rows && !todayEntries.length && <p className="text-sm text-mute">Nessun evento o scadenza per oggi.</p>}
+        <ol className="daily-timeline">{todayEntries.map(entry=><li key={entry.key} data-state={entry.completed?"done":"upcoming"}>
+          <span>Scadenza</span><Link to={"/calendar?giorno="+today+"#"+entry.key}>{entry.title}</Link></li>)}
+          {todayEvents?.map(event=>{const start=new Date(event.starts_at);
+            const state=event.ends_at && Date.parse(event.ends_at)<=now.getTime()?"done":start>now?"upcoming":event.ends_at?"active":"started";
+            return <li key={"event-"+event.id} data-state={state}><time dateTime={event.starts_at}>{displayDay(start,prefs)===today?
+              start.toLocaleTimeString("it-IT",getClockOptions(prefs)):"In corso"}</time>
+              <Link to={"/calendar?evento="+event.id}>{event.title}{state==="active" && <small> · in corso</small>}</Link></li>;})}</ol>
+        <Link className={action} to={"/calendar?giorno="+today}>Apri la giornata</Link>
+      </section>,
+      chart: options => <DashboardChart options={options} today={today}/>,
       upcoming: options => <section className={panel}><div className="flex justify-between gap-2"><h2 className="font-semibold">Prossimi eventi</h2><Link to="/calendar" className={action}>Calendario</Link></div>
         {!upcoming ? unavailable(Boolean(eventRows)) : !upcoming.length ? <p className="mt-2 text-mute">Nessun appuntamento in programma.</p> :
          <ul className="mt-2 divide-y divide-line">{widgetRows(upcoming,options,5).map(e=><li key={e.id}><Link className="block break-words py-2" to={"/calendar?evento="+e.id}>

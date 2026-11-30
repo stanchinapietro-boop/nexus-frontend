@@ -1,11 +1,12 @@
+import {quickActions} from "./quickActions";
 import { newProfileId } from "./configuration";
 import { useState } from "react";
-import { appearance, defaultAppearance, defaultWidgets, setPrefs, usePrefs, widgetNames, workspacePatch, type WidgetId, type Workspace } from "./prefs";
+import { appearance, defaultAppearance, defaultWidgets, starterWidgets, setPrefs, usePrefs, widgetNames, workspacePatch, type WidgetId, type Workspace } from "./prefs";
 
 const control = "min-h-11 rounded-lg border border-line bg-ink px-3 py-2";
 const presets: {name:string; widgets:WidgetId[]; wide:WidgetId[]}[] = [
   {name:"Minimal", widgets:["focus","capture","notes"], wide:["focus"]},
-  {name:"Command Center", widgets:defaultWidgets, wide:["history"]},
+  {name:"Command Center", widgets:starterWidgets, wide:["history"]},
   {name:"Produttività", widgets:["tasks","focus","upcoming","capture","history"], wide:["focus"]},
   {name:"AI Workspace", widgets:["ai","projects","notes","capture"], wide:["ai"]},
   {name:"Finanza", widgets:["modules","capture","upcoming"], wide:["modules"]},
@@ -41,6 +42,13 @@ export default function WorkspaceSettings() {
       onChange={e => { const next = prefs.profiles.find(row => row.id === e.target.value); if (next) activate(next); }}>
       {prefs.profiles.map(row => <option key={row.id} value={row.id}>{row.name}</option>)}</select></label>
     <p className="text-sm text-mute">Ogni workspace conserva tema, navigazione, preferiti e layout della dashboard. I record personali sono condivisi.</p>
+    <details className="rounded-xl border border-line bg-panel p-4"><summary className="cursor-pointer font-medium">Azioni rapide del workspace</summary>
+      <p className="my-2 text-sm text-mute">Le azioni selezionate compaiono nel Command Center e in cima alla palette, nell’ordine di selezione.</p>
+      <div className="grid gap-2 sm:grid-cols-2">{quickActions.map(action=><label key={action.id}>
+        <input type="checkbox" checked={prefs.quickActions.includes(action.id)} onChange={e=>setPrefs({quickActions:e.target.checked?
+          [...prefs.quickActions,action.id]:prefs.quickActions.filter(key=>key!==action.id)})}/> {action.label}
+      </label>)}</div>
+    </details>
     <label className="block">Nome workspace<input className={control + " block w-full"} maxLength={60} value={name} onChange={e => setName(e.target.value)} /></label>
     <div className="flex flex-wrap gap-2">
       <button className={control} disabled={!label || full} onClick={() => create(false)}>Crea</button>

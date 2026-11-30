@@ -1,3 +1,4 @@
+import {quickActions} from "./quickActions";
 import { useEffect, useRef, useState } from "react";
 import { ArrowRight, Clock3, Search, X } from "lucide-react";
 import { useNavigate } from "react-router-dom";
@@ -10,17 +11,7 @@ import { openQuickCapture } from "./QuickCapture";
 type Command = { id: string; label: string; path?: string; hint?: string; patch?:Partial<Prefs> };
 const commands: Command[] = [
   { id: "capture", label: "Acquisizione rapida", hint: "Ctrl/⌘ Alt I" },
-  { id: "plan-day", label: "Pianifica la giornata", path: "/life?tab=oggi" },
-  { id: "plan-week", label: "Pianifica la settimana e apri la revisione", path: "/life?tab=settimana" },
-  { id: "plan-focus", label: "Avvia una sessione focus", path: "/life?tab=focus" },
-  { id: "plan-matrix", label: "Apri matrice di Eisenhower", path: "/life?tab=matrice" },
-  { id: "plan-goal", label: "Crea obiettivo personale", path: "/life?tab=obiettivi" },
-  { id: "plan-habit", label: "Crea abitudine", path: "/life?tab=abitudini" },
-  { id: "new-project", label: "Nuovo progetto", path: "/projects?nuovo=1" },
-  { id: "new-event", label: "Nuovo evento", path: "/calendar?nuovo=1" },
-  { id: "new-task", label: "Nuova attività scolastica", path: "/academic?sezione=agenda" },
-  { id: "new-note", label: "Nuova nota", path: "/knowledge?nuova=1" },
-  { id: "new-transaction", label: "Nuova transazione", path: "/finance?nuova=1" },
+  ...quickActions,
   ...NAV.map(item => ({ id: item.path, label: "Apri " + item.label, path: item.path, hint: item.ready ? undefined : "In programma" })),
 ];
 const normalize = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("it");
@@ -42,7 +33,8 @@ export default function CommandPalette({ onDismiss }: { onDismiss: () => void })
   ];
   const available = [...commands.map(cmd=>prefs.navigation[cmd.id]?.label ? {...cmd,label:"Apri "+prefs.navigation[cmd.id].label,hint:cmd.label} : cmd),...personalized]
     .filter(cmd => normalize(cmd.label+" "+(cmd.hint??"")).includes(normalize(clean)));
-  const recent = clean ? [] : recentCommands.flatMap(id => available.filter(cmd => cmd.id === id));
+  const priority = [...new Set([...prefs.quickActions,...recentCommands])];
+  const recent = clean ? [] : priority.flatMap(id => available.filter(cmd => cmd.id === id));
   const results: Command[] = [...recent, ...available.filter(cmd => !recent.includes(cmd))];
   for (const hit of response?.results.slice(0, 12) ?? []) {
     results.push({ id: "record-" + hit.group + "-" + hit.id, label: hit.title, hint: hit.group, path: hit.to });

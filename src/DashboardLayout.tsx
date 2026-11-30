@@ -4,7 +4,7 @@ import {allWidgets,widgetFormats,type WidgetFormat} from "./prefs";
 import {type WidgetOptions} from "./widgetOptions";
 import { ResizableWidget } from "./ResizableWidget";
 import { parseFreeSize, type FreeSize } from "./widgetSizing";
-import { defaultWide, defaultWidgets, prefsSaved, setPrefs, usePrefs, widgetLimit, widgetNames, widgetType, type WidgetId, type WidgetInstance } from "./prefs";
+import { defaultWide, defaultWidgets, starterWidgets, prefsSaved, setPrefs, usePrefs, widgetLimit, widgetNames, widgetType, type WidgetId, type WidgetInstance } from "./prefs";
 
 const control = "inline-flex min-h-10 items-center justify-center rounded-lg border border-line px-3 text-sm hover:bg-raised disabled:opacity-40";
 const catalog: Record<WidgetId, [string, string]> = {
@@ -14,9 +14,10 @@ const catalog: Record<WidgetId, [string, string]> = {
   capture:["Personale","Acquisizione di una nuova voce nella Inbox."],
   notes:["Second Brain","Ultime note salvate con collegamenti ai record."],
   history:["Sistema","Attività recenti registrate nei moduli."],
-  chart:["Second Brain","Conteggio giornaliero delle note create."],
+  chart:["Analytics","Andamento giornaliero di note, eventi e progetti."],
   modules:["Finanza e Academic","Saldo, uscite del mese e attività scolastiche aperte."],
   projects:["Progetti","Stato, avanzamento e traguardi dei progetti."],
+  timeline:["Calendario e Academic","Eventi e scadenze del giorno, con accesso ai record."],
   upcoming:["Calendario","Appuntamenti in corso o futuri."],
   ai:["AI","Configurazione del provider e accesso al piano del giorno."],
   insights:["Academic","Attività in scadenza oggi e avanzamento settimanale."],
@@ -138,6 +139,20 @@ export function DashboardControls({ available = allWidgets, grid }: { available?
           <div className="my-2 grid gap-2 sm:grid-cols-2">
             <label>Titolo personalizzato<input className={control+" block w-full bg-ink"} maxLength={80} value={options.title??""} onChange={e=>configure({title:e.target.value})}/></label>
             <label>Colore scheda<input type="color" className="block" value={options.color??prefs.accent} onChange={e=>configure({color:e.target.value})}/></label>
+            {type==="chart" && <>
+              <label>Fonte del grafico<select className={control+" block bg-ink"} value={options.dataSource??"notes"}
+                onChange={e=>configure({dataSource:e.target.value as WidgetOptions["dataSource"]})}>
+                <option value="notes">Note create</option><option value="events">Eventi in calendario</option><option value="projects">Ultima modifica dei progetti</option></select></label>
+              <label>Tipo di grafico<select className={control+" block bg-ink"} value={options.chartStyle??"bars"}
+                onChange={e=>configure({chartStyle:e.target.value as WidgetOptions["chartStyle"]})}>
+                <option value="bars">Barre</option><option value="line">Linea</option><option value="table">Tabella</option></select></label>
+              <label>Giorni visualizzati<select className={control+" block bg-ink"} value={options.chartDays??7}
+                onChange={e=>configure({chartDays:Number(e.target.value) as WidgetOptions["chartDays"]})}>
+                {[7,14,30].map(n=><option key={n}>{n}</option>)}</select></label>
+              <label>Aggiornamento del grafico<select className={control+" block bg-ink"} value={options.refreshSeconds??0}
+                onChange={e=>configure({refreshSeconds:Number(e.target.value) as WidgetOptions["refreshSeconds"]})}>
+                <option value={0}>All’apertura e alla sincronizzazione</option>{[60,300,900].map(n=><option key={n} value={n}>Ogni {n/60} min</option>)}</select></label>
+            </>}
             {["notes","projects","upcoming"].includes(type) && <>
               <label>Filtra per titolo<input className={control+" block w-full bg-ink"} maxLength={100} value={options.query??""} onChange={e=>configure({query:e.target.value})}/></label>
               <label>Ordina elementi<select className={control+" block bg-ink"} value={options.order??"source"} onChange={e=>configure({order:e.target.value as WidgetOptions["order"]})}>
@@ -150,7 +165,7 @@ export function DashboardControls({ available = allWidgets, grid }: { available?
         </details>
       </li>;
     })}</ul>
-    <button className={control} onClick={() => edit({ dashboardOrder: defaultWidgets, dashboardHidden: [], dashboardWide: defaultWide, dashboardSizes:{},widgetSettings:{} })}>Ripristina layout</button>
+    <button className={control} onClick={() => edit({ dashboardOrder: starterWidgets, dashboardHidden: [], dashboardWide: defaultWide, dashboardSizes:{},widgetSettings:{} })}>Ripristina layout</button>
     {draft && <div className="flex flex-wrap gap-2">
       <button className={control} disabled={!past.length || conflict} onClick={undo}>Annulla ultimo passo</button>
       <button className={control} disabled={!future.length || conflict} onClick={redo}>Ripeti ultimo passo</button>

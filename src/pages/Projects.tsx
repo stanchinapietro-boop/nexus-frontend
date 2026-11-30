@@ -1,3 +1,5 @@
+import ModuleHeader from "../ModuleHeader";
+import {FolderKanban} from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import {req} from "../api";
@@ -39,6 +41,7 @@ export default function Projects() {
     catch { setError("Eliminazione non riuscita."); } finally { setBusy(false); }
   }
   const [board,setBoard]=useState(false);
+  const [statusFilter,setStatusFilter]=useState("");
   async function move(project:Project,status:Project["status"]) {
     if(busy || status===project.status)return;
     setBusy(true);setError("");
@@ -48,10 +51,11 @@ export default function Projects() {
     } catch {setError("Spostamento non confermato. Ricarica la bacheca prima di riprovare.");}
     finally {setBusy(false);}
   }
-  const visible = rows?.filter(p=>!params.get("id") || String(p.id)===params.get("id"));
-  return <section className="mx-auto max-w-[920px] space-y-4"><header className="nexus-report-header flex flex-wrap items-center justify-between gap-3">
-    <div><span className="command-date">Project OS</span><h1>Progetti</h1></div>
-    {!draft && <button className={button} disabled={busy} onClick={()=>{setEditId(null);setDraft({...blank});}}>Nuovo progetto</button>}</header>
+  const visible = rows?.filter(p=>params.get("id") ? String(p.id)===params.get("id") : !statusFilter || p.status===statusFilter);
+  return <section className="mx-auto max-w-[920px] space-y-4"><ModuleHeader icon={FolderKanban}
+      eyebrow="I tuoi progetti" title="Progetti" description="Idee e progetti in corso, un passo alla volta."
+      metrics={[{label:"Attivi",value:rows?.filter(p=>p.status==="active").length??null},{label:"Completati",value:rows?.filter(p=>p.status==="completed").length??null}]}/>
+    {!draft && <div className="flex justify-end"><button className={button} disabled={busy} onClick={()=>{setEditId(null);setDraft({...blank});}}>Nuovo progetto</button></div>}
     {error && <p role="alert">{error} <button className="text-accent" onClick={()=>{setError("");setRetry(v=>v+1);}}>Riprova</button></p>}
     {draft ? <form onSubmit={save} className="rounded-xl border border-line bg-panel p-5"><fieldset disabled={busy} className="space-y-3">
       <label className="block">Nome<input className={input} required maxLength={200} autoFocus value={draft.title} onChange={e=>setDraft({...draft,title:e.target.value})}/></label>
@@ -64,11 +68,13 @@ export default function Projects() {
     </fieldset></form> : <>
       {params.has("id") && <Link className="text-accent" to="/projects">Tutti i progetti</Link>}
       {!rows && !error && <p role="status">Caricamento…</p>}
-      {visible?.length===0 && <p className="text-mute">{params.has("id")?"Progetto non disponibile.":"Nessun progetto registrato."}</p>}
-      {!params.has("id") && <div className="flex gap-2" role="group" aria-label="Visualizzazione progetti">
+      {visible?.length===0 && <p className="text-mute">{params.has("id")?"Progetto non disponibile.":statusFilter?"Nessun progetto in questo stato.":"Nessun progetto registrato."}</p>}
+      {!params.has("id") && <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Visualizzazione progetti">
         <button className={button} aria-pressed={!board} onClick={()=>setBoard(false)}>Elenco</button>
-        <button className={button} aria-pressed={board} onClick={()=>setBoard(true)}>Kanban</button></div>}
-      {board && !params.has("id") && rows ? <div className="project-board">{(Object.keys(projectStates) as Project["status"][]).map(status=>
+        <button className={button} aria-pressed={board} onClick={()=>setBoard(true)}>Kanban</button>
+        <label className="ml-auto">Stato del progetto <select className={button+" bg-panel"} value={statusFilter} onChange={e=>setStatusFilter(e.target.value)}>
+          <option value="">Tutti</option>{Object.entries(projectStates).map(([id,label])=><option key={id} value={id}>{label}</option>)}</select></label></div>}
+      {board && !params.has("id") && rows ? <div className="project-board">{(Object.keys(projectStates) as Project["status"][]).filter(status=>!statusFilter||status===statusFilter).map(status=>
         <section key={status} className="bg-panel" onDragOver={e=>{if(!busy && e.dataTransfer.types.includes("application/x-nexus-project"))e.preventDefault();}}
           onDrop={e=>{e.preventDefault();const project=rows.find(p=>String(p.id)===e.dataTransfer.getData("application/x-nexus-project"));if(project)void move(project,status);}}>
           <h2>{projectStates[status]} <small>{rows.filter(p=>p.status===status).length}</small></h2>

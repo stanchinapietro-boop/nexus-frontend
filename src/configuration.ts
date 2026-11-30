@@ -47,6 +47,7 @@ export function readConfiguration(input: string): Prefs {
         for(const [key,value] of Object.entries(extraVisualDefaults)) if(!(key in section.visual))section.visual[key]=value;
       }
       if(section && typeof section==="object" && !("widgetSettings" in section))section.widgetSettings={};
+      if(section && typeof section==="object" && !("quickActions" in section))section.quickActions=[];
       if(section && typeof section==="object" && !("cardLayouts" in section))section.cardLayouts={};
     }
   }

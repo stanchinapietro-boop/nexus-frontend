@@ -1,8 +1,9 @@
+import ModuleHeader from "../ModuleHeader";
 import {ModuleCards,ModuleCard} from "../ModuleCards";
 import { useFinanceData as useLoad } from "../useFinanceData";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, NavLink, Route, Routes, useLocation, useSearchParams } from "react-router-dom";
-import { ChevronLeft, ChevronRight, Plus, Search, Trash2, X } from "lucide-react";
+import { Wallet, ChevronLeft, ChevronRight, Plus, Search, Trash2, X } from "lucide-react";
 import { Budget, Report } from "./FinanceMore";
 import { Obiettivi, Ricorrenti } from "./FinanceMore2";
 import { Donut, Impostazioni, InlineName } from "./FinanceExtra";
@@ -40,12 +41,10 @@ function MonthNav({ month, setMonth }: { month: Date; setMonth: (d: Date) => voi
   );
 }
 
-function Home({ rev, bump, onEdit }: { rev: number; bump: () => void; onEdit: (t: Tx) => void }) {
+function Home({ data:s, error, bump, onEdit }: { data: Summary|null; error: string; bump: () => void; onEdit: (t: Tx) => void }) {
   const [writeError, setWriteError] = useState("");
-  const mk = monthKey(new Date());
   const prefs = usePrefs();
   const show = (k: string) => !prefs.hiddenWidgets.includes(k);
-  const { data: s, error } = useLoad<Summary>(() => fin.summary(mk), [rev]);
   if (error) return <p className="text-red-400">{error}</p>;
   if (!s) return null;
   const tot = Math.max(s.income_cents + s.expense_cents, 1);
@@ -347,21 +346,23 @@ export default function Finance() {
   const [edit, setEdit] = useState<Tx | null>(null);
   const prefs = usePrefs();
   const bump = useCallback(() => setRev((r) => r + 1), []);
+  const mk = monthKey(new Date());
+  const {data:summary, error:summaryError} = useLoad<Summary>(()=>fin.summary(mk),[rev,mk]);
   return (
-    <div className="mx-auto max-w-5xl">
-      <div className="nexus-report-header mb-5 flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-semibold">Finance</h1>
-        <button onClick={() => setOpen(true)} className="flex items-center gap-2 rounded-lg bg-accent px-4 py-2 font-medium text-black">
-          <Plus size={18} /> Nuovo movimento</button>
-      </div>
-      <div className="mb-5 flex gap-1 overflow-x-auto border-b border-line">
+    <div className="mx-auto max-w-[920px] space-y-4">
+      <ModuleHeader icon={Wallet} eyebrow="Le tue finanze" title="Finance"
+        description="Conti, budget e movimenti sotto controllo."
+        metrics={[{label:"Saldo",value:summary?eur(summary.balance_cents):null},{label:"Conti",value:summary?.accounts.length??null}]}/>
+      <div className="flex justify-end"><button onClick={()=>setOpen(true)} className="flex items-center gap-2 rounded-lg bg-accent px-4 py-2 font-medium text-black">
+        <Plus size={18}/> Nuovo movimento</button></div>
+      <nav aria-label="Sezioni Finance" className="module-tabs">
         {TABS.filter(([to]) => !prefs.hiddenTabs.includes(to.split("/")[2])).map(([to, label]) => (
           <NavLink key={to} to={to} end className={({ isActive }) =>
             `whitespace-nowrap px-4 py-2 text-sm ${isActive ? "border-b-2 border-accent text-accent" : "text-mute"}`}>{label}</NavLink>
         ))}
-      </div>
+      </nav>
       <Routes>
-        <Route index element={<Home rev={rev} bump={bump} onEdit={setEdit} />} />
+        <Route index element={<Home data={summary} error={summaryError} bump={bump} onEdit={setEdit} />} />
         <Route path="movimenti" element={<Movimenti rev={rev} bump={bump} onEdit={setEdit} />} />
         <Route path="conti" element={<Conti rev={rev} bump={bump} />} />
         <Route path="budget" element={<Budget rev={rev} bump={bump} />} />

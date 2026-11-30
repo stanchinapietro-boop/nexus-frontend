@@ -1,3 +1,5 @@
+import ModuleHeader from "../ModuleHeader";
+import {Activity,Volleyball} from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { req } from "../api";
@@ -53,8 +55,11 @@ export default function Training({ volley }: { volley: boolean }) {
     setBusy(true); setError("");
     try { await action(); } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   }
-  return <div className="mx-auto max-w-4xl space-y-4">
-    <header className="nexus-report-header"><span className="command-date">{volley ? "Diario tecnico" : "Il tuo benessere"}</span><h1>{volley ? "Volley" : "Health & Fitness"}</h1><p className="mt-2 text-sm text-mute">{visible ? visible.length+" sessioni registrate" : "Caricamento storico…"}</p></header>
+  return <div className="mx-auto max-w-[920px] space-y-4">
+    <ModuleHeader icon={volley?Volleyball:Activity} eyebrow={volley?"Diario tecnico":"Il tuo benessere"} title={volley?"Volley":"Health & Fitness"}
+      description={volley?"Allenamenti, fondamentali e rendimento per sessione.":"Allenamenti, attività e progressi nel tempo."}
+      metrics={[{label:"Allenamenti",value:visible?.length??null},
+        {label:"Completati",value:visible?.filter(row=>row.completed).length??null}]}/>
     <Link className="text-accent" to={volley ? "/health" : "/volley"}>{volley ? "Tutti gli sport" : "Apri il diario Volley"}</Link>
     {error && <p role="alert">{error} <button className={btn} onClick={() => setReload(n => n+1)}>Ricarica storico</button></p>}
     <ModuleCards key={volley?"volley":"health"} group={volley?"volley":"health"}>

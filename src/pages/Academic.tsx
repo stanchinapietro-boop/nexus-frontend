@@ -1,3 +1,4 @@
+import ModuleHeader from "../ModuleHeader";
 import { useSearchParams } from "react-router-dom";
 import { useEffect, useState } from "react";
 import { BookOpen, Check, ClipboardList, Pencil, Plus, Trash2, GraduationCap, Clock3, CalendarDays, LayoutDashboard, Search, X, Award, Target, BarChart3 } from "lucide-react";
@@ -17,6 +18,7 @@ type Section = "overview" | "myday" | "timeline" | "matrix" | "timetable" | "age
 
 export default function Academic() {
   const [courses, setCourses] = useState<Course[]>([]);
+  const [loaded,setLoaded]=useState(false);
   const [tasks, setTasks] = useState<StudyTask[]>([]);
   const [courseName, setCourseName] = useState("");
   const [teacher, setTeacher] = useState("");
@@ -33,14 +35,14 @@ export default function Academic() {
   const setSection = (next: Section) => setParams({ sezione: next });
   const [query, setQuery] = useState("");
   const [showDone, setShowDone] = useState(false);
-  const refresh = async () => { const [c, t] = await Promise.all([academic.courses(), academic.tasks()]); setCourses(c); setTasks(t); };
+  const refresh = async () => { const [c, t] = await Promise.all([academic.courses(), academic.tasks()]); setCourses(c); setTasks(t); setLoaded(true); };
   useEffect(() => { refresh().catch(() => setError("Impossibile caricare Academic. Verifica che il server sia avviato.")); }, []);
   const run = async (action: () => Promise<unknown>) => { setError(""); try { await action(); await refresh(); } catch (e) { setError(e instanceof Error ? e.message : "Operazione non riuscita"); } };
   const addCourse = async (e: React.FormEvent) => { e.preventDefault(); if (!courseName.trim()) return; await run(async () => { await academic.addCourse({ name: courseName.trim(), teacher: teacher.trim(), color: courseColor }); setCourseName(""); setTeacher(""); }); };
   const addTask = async (e: React.FormEvent) => { e.preventDefault(); if (!title.trim()) return; await run(async () => { await academic.addTask({ title: title.trim(), kind, due_date: date || null, course_id: courseId ? Number(courseId) : null }); setTitle(""); setDate(""); }); };
   const editTask = (t: StudyTask) => { const next = window.prompt("Modifica il titolo dell’attività", t.title); if (next?.trim() && next.trim() !== t.title) void run(() => academic.updateTask(t.id, { title: next.trim(), kind: t.kind, due_date: t.due_date, course_id: t.course_id, description:t.description, important:t.important, urgent:t.urgent, priority:t.priority, status:t.status, estimated_minutes:t.estimated_minutes, notes:t.notes })); };
   const editCourse = (c: Course) => { const name = window.prompt("Nome del corso", c.name); if (!name?.trim()) return; const nextTeacher = window.prompt("Docente", c.teacher); if (nextTeacher === null) return; void run(() => academic.updateCourse(c.id, { name: name.trim(), teacher: nextTeacher.trim(), color: c.color })); };
-  const pending = tasks.filter(t => !t.done).length;
+  const pending = tasks.filter(t => !t.done && t.status!=="cancelled" && t.status!=="done").length;
   const today = new Date().toISOString().slice(0, 10);
   const upcoming = tasks.filter(t => !t.done && t.due_date && t.due_date >= today).length;
   const overdue = tasks.filter(t => !t.done && t.due_date && t.due_date < today).length;
@@ -63,8 +65,10 @@ export default function Academic() {
   const currentGroup = groups.find(g => g.items.some(i => i.id === section)) ?? groups[0];
   const changeQuadrant = (task: StudyTask, quadrant: number) => void run(() => academic.updateTask(task.id, { title: task.title, kind: task.kind, due_date: task.due_date, course_id: task.course_id, description: task.description, priority: task.priority, status: task.status, estimated_minutes: task.estimated_minutes, notes: task.notes, important: quadrant === 1 || quadrant === 2, urgent: quadrant === 1 || quadrant === 3 }));
   const quadrants = [{ id: 1, title: "Q1 · Fai subito", color: "border-red-500/40", tasks: tasks.filter(t => t.important && t.urgent) }, { id: 2, title: "Q2 · Pianifica", color: "border-orange-500/40", tasks: tasks.filter(t => t.important && !t.urgent) }, { id: 3, title: "Q3 · Gestisci", color: "border-yellow-500/40", tasks: tasks.filter(t => !t.important && t.urgent) }, { id: 4, title: "Q4 · Riduci", color: "border-line", tasks: tasks.filter(t => !t.important && !t.urgent) }];
-  return <div className="mx-auto max-w-6xl pb-8">
-    <header className="nexus-report-header relative mb-5 overflow-hidden"><div className="absolute -right-8 -top-12 h-56 w-56 rounded-full bg-accent/10 blur-3xl"/><div className="relative flex flex-wrap items-end justify-between gap-5"><div><div className="mb-3 flex h-11 w-11 items-center justify-center rounded-xl bg-accent/15 text-accent"><GraduationCap size={23}/></div><p className="mb-1 text-xs font-semibold tracking-[.2em] text-accent">IL TUO SPAZIO DI STUDIO</p><h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Academic</h1><p className="mt-2 text-sm text-mute">Lezioni, compiti e verifiche, organizzati con il tuo metodo.</p></div><div className="flex gap-3"><div className="min-w-28 rounded-xl border border-line bg-black/20 px-4 py-3"><span className="text-xs text-mute">Da completare</span><div className="mt-1 text-2xl font-semibold">{pending}</div></div><div className="min-w-28 rounded-xl border border-line bg-black/20 px-4 py-3"><span className="text-xs text-mute">Corsi attivi</span><div className="mt-1 text-2xl font-semibold">{courses.length}</div></div></div></div></header>
+  return <div className="mx-auto max-w-[920px] space-y-4 pb-8">
+    <ModuleHeader icon={GraduationCap} eyebrow="Il tuo spazio di studio" title="Academic"
+      description="Lezioni, compiti e verifiche, organizzati con il tuo metodo."
+      metrics={[{label:"Da completare",value:loaded?pending:null},{label:"Corsi attivi",value:loaded?courses.length:null}]}/>
     {error && <p role="alert" className="mb-4 rounded-lg border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-300">{error}</p>}
     <nav aria-label="Sezioni Academic" className="sticky top-0 z-10 mb-5 rounded-xl border border-line bg-panel/95 p-2 shadow-lg backdrop-blur">
       <div className="grid grid-cols-4 gap-1">
