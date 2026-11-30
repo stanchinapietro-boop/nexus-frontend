@@ -16,7 +16,7 @@ import { displayDay, type WidgetId, getClockOptions, getDateOptions, getZoneOpti
 import { inNextWeek, localDay, schoolEntries, type SchoolEntry } from "../schoolAgenda";
 import ActivityFeed from "./ActivityFeed";
 import DailyFocus, { type FocusOption } from "./DailyFocus";
-import { TodayTasks, useTasks } from "./Tasks";
+import { TodayTasks, useTasks } from "./TodayTasks";
 
 const panel = "rounded-xl border border-line bg-panel p-4 sm:p-5";
 const action = "text-sm font-medium text-accent underline-offset-4 hover:underline";
