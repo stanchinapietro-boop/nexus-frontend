@@ -1,4 +1,5 @@
-import {useState,type ReactNode} from "react";
+import {useEffect,useRef,useState,type ReactNode} from "react";
+import {createPortal} from "react-dom";
 import {useLocation} from "react-router-dom";
 import {SlidersHorizontal} from "lucide-react";
 import {usePrefs,setPrefs} from "./prefs";
@@ -9,12 +10,17 @@ import ActivityFeed from "./pages/ActivityFeed";
 import AssistantWidget from "./AssistantWidget";
 
 const control="rounded-lg border border-line px-3 py-2 text-sm hover:bg-raised disabled:opacity-40";
-function Editor({path,children}:{path:string;children:ReactNode}){
+function Editor({path,children,toolbar}:{path:string;children:ReactNode;toolbar:HTMLElement|null}){
   const prefs=usePrefs();
   const saved=prefs.pageLayouts[path]??prefs.pageLayouts["/"+path.split("/")[1]]??defaultSections;
   const [draft,setDraft]=useState<Section[]|null>(null);
   const [baseline,setBaseline]=useState("");
   const [drag,setDrag]=useState<SectionId|null>(null);
+  const panel=useRef<HTMLElement>(null);
+  const trigger=useRef<HTMLButtonElement>(null);
+  const open=draft!==null;
+  useEffect(()=>{if(open)panel.current?.focus();},[open]);
+  function close(){setDraft(null);trigger.current?.focus();}
   const current=draft??saved;
   const conflict=draft!==null && baseline!==JSON.stringify(saved);
   function move(id:SectionId,target:SectionId){
@@ -26,10 +32,12 @@ function Editor({path,children}:{path:string;children:ReactNode}){
     setDraft(current.map(row=>row.id===id ? {...row,[key]:!row[key]} : row));
   }
   return <div className="module-page space-y-3">
-    <div className="flex justify-end"><button className={control+" inline-flex items-center gap-2"} aria-expanded={!!draft}
-      onClick={()=>{if(draft)setDraft(null);else{setBaseline(JSON.stringify(saved));setDraft(saved);}}}>
-      <SlidersHorizontal size={15}/>{draft?"Chiudi editor pagina":"Personalizza pagina"}</button></div>
-    {draft && <section className="rounded-xl border border-line bg-panel p-3" aria-label="Layout della pagina">
+    {toolbar && createPortal(<button ref={trigger} type="button" className="shell-action" aria-expanded={open}
+      aria-controls={open?"nexus-page-editor":undefined} aria-label={open?"Chiudi editor pagina":"Personalizza pagina"}
+      title={open?"Chiudi editor pagina":"Personalizza pagina"}
+      onClick={()=>{if(open)close();else{setBaseline(JSON.stringify(saved));setDraft(saved);}}}>
+      <SlidersHorizontal size={16} aria-hidden="true"/></button>,toolbar)}
+    {draft && <section id="nexus-page-editor" ref={panel} tabIndex={-1} className="rounded-xl border border-line bg-panel p-3" aria-label="Layout della pagina">
       <ul className="divide-y divide-line">{draft.map((row,i)=><li key={row.id} className="flex flex-wrap items-center gap-2 py-2"
         onDragOver={e=>{if(drag)e.preventDefault();}} onDrop={e=>{e.preventDefault();if(drag)move(drag,row.id);setDrag(null);}}>
         <span draggable className="cursor-grab p-1 text-mute" title={"Trascina "+sectionNames[row.id]}
@@ -44,8 +52,8 @@ function Editor({path,children}:{path:string;children:ReactNode}){
         return <button key={kind} type="button" className={control} onClick={()=>setDraft(exists?draft.filter(r=>r.id!==kind):[...draft,{id:kind,visible:true,wide:false}])}>
           {(exists?"Rimuovi ":"Aggiungi ")+sectionNames[kind]}</button>;})}</div>
       <div className="mt-2 flex flex-wrap gap-2"><button className={control} disabled={conflict} onClick={()=>{
-        setPrefs({pageLayouts:{...prefs.pageLayouts,[path]:draft}});setDraft(null);
-      }}>Applica layout pagina</button><button className={control} onClick={()=>setDraft(null)}>Annulla layout pagina</button>
+        setPrefs({pageLayouts:{...prefs.pageLayouts,[path]:draft}});close();
+      }}>Applica layout pagina</button><button className={control} onClick={close}>Annulla layout pagina</button>
       <button className={control} onClick={()=>setDraft(defaultSections)}>Ripristina layout pagina</button></div>
       {conflict && <p role="alert">Il layout della pagina è cambiato. Riapri l’editor per aggiornare la bozza.</p>}
     </section>}
@@ -56,12 +64,16 @@ function Editor({path,children}:{path:string;children:ReactNode}){
     </div>
   </div>;
 }
-export default function PageLayout({children}:{children:ReactNode}){
+export default function PageLayout({children,toolbar}:{children:ReactNode;toolbar:HTMLElement|null}){
   const {pathname,search}=useLocation(), {activeProfile}=usePrefs();
   const path="/"+pathname.split("/")[1];
   if(path==="/" || !NAV.some(item=>item.path===path))return <>{children}</>;
   const params=new URLSearchParams(search);
-  const section=pathname.split("/")[2] || (path==="/academic"?params.get("sezione"):path==="/life"?params.get("tab"):null);
+  let section=pathname.split("/")[2] || (path==="/academic"?params.get("sezione"):path==="/life"?params.get("tab"):null);
+  if(path==="/projects"){
+    const view=params.get("vista");
+    section=params.has("id")?"dettaglio":view==="elenco" || view==="kanban"?view:"panoramica";
+  }
   const scoped=section && /^[a-z0-9-]{1,32}$/.test(section)?path+"/"+section:path;
-  return <Editor key={scoped+activeProfile} path={scoped}>{children}</Editor>;
+  return <Editor key={scoped+activeProfile} path={scoped} toolbar={toolbar}>{children}</Editor>;
 }

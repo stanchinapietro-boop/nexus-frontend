@@ -31,6 +31,8 @@
 .shell-sync-label i { width:7px; height:7px; border-radius:50%; background:currentColor; }
 .shell-sync-label[data-online=true] i { background:rgb(var(--nexus-success)); }
 .shell-action { width:36px; flex:none; position:relative; }
+.shell-layout-tools {display:contents;}
+.shell-layout-tools button[aria-expanded="true"] {color:rgb(var(--accent));border-color:rgb(var(--accent));}
 .shell-action>span { position:absolute; top:-5px; right:-5px; }
 .shell-account,.command-icon { display:grid; place-items:center; background:rgb(var(--accent)/.14); color:rgb(var(--accent)); }
 .shell-account { border-radius:50%; width:32px; height:32px; flex:none; }

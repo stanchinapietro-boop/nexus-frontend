@@ -61,6 +61,7 @@ export default function App() {
     groups.get(group)!.push(item);
   }
   const [palette, setPalette] = useState(false);
+  const [layoutTools,setLayoutTools] = useState<HTMLSpanElement|null>(null);
   const { pathname } = useLocation();
   const active = all.find(item => item.path === pathname || (item.path !== "/" && pathname.startsWith(item.path + "/")));
   useEffect(() => {
@@ -95,10 +96,11 @@ export default function App() {
         <ShellClock/><span id="shell-sync"/>
         <NavLink to="/notifications" title="Notifiche" aria-label="Notifiche" className="shell-action"><Bell size={16}/><NotificationBadge /></NavLink>
         <button onClick={() => openQuickCapture()} aria-label="Acquisizione rapida" title="Acquisizione rapida" className="shell-action"><Plus size={17}/></button>
+        <span ref={setLayoutTools} className="shell-layout-tools"/>
         <NavLink to="/settings" className="shell-account" aria-label="Preferenze del workspace" title="Preferenze del workspace"><Settings2 size={16}/></NavLink>
       </header>
       <main className="shell-main min-h-0 min-w-0 flex-1 overflow-y-auto">
-        <CloudSync><PageLayout><Suspense fallback={<p className="module-loading" role="status">Caricamento sezione…</p>}><Routes>
+        <CloudSync><PageLayout toolbar={layoutTools}><Suspense fallback={<p className="module-loading" role="status">Caricamento sezione…</p>}><Routes>
           <Route path="/" element={<Dashboard />} />
           <Route path="/life/*" element={<Planner />} />
           <Route path="/finance/*" element={<Finance />} />
