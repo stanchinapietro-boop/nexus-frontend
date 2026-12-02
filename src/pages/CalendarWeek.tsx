@@ -1,7 +1,7 @@
 import {Link} from "react-router-dom";
 import {calendarSearch} from "../calendarNavigation";
 import type {LifeEvent} from "../coreRecords";
-import {localDay} from "../schoolAgenda";
+import {localDay,type SchoolEntry} from "../schoolAgenda";
 
 type TimedEvent={event:LifeEvent; start:number; end:number; lane:number; lanes:number};
 const clock=new Intl.DateTimeFormat("it-IT",{hour:"2-digit",minute:"2-digit"});
@@ -38,8 +38,10 @@ function dayEvents(day:Date,events:LifeEvent[]){
   return slots;
 }
 
-export default function CalendarWeek({days,events,params}:{days:Date[];events:LifeEvent[];params:URLSearchParams}){
+type WeekProps={days:Date[];events:LifeEvent[];school:SchoolEntry[];params:URLSearchParams;selected:string;onSelect:(day:Date)=>void};
+export default function CalendarWeek({days,events,school,params,selected,onSelect}:WeekProps){
   const columns=days.map(day=>dayEvents(day,events));
+  const allDay=days.map(day=>school.filter(e=>e.date===localDay(day)));
   let first=8,last=20;
   for(const slots of columns)for(const slot of slots){
     first=Math.min(first,Math.floor(slot.start/60));
@@ -49,8 +51,14 @@ export default function CalendarWeek({days,events,params}:{days:Date[];events:Li
   const span=(last-first)*60;
   return <section className="calendar-week-scroll" aria-label="Orari della settimana" tabIndex={0}>
     <div className="calendar-week-table">
-      <div aria-hidden="true"/>{days.map(day=><time key={localDay(day)} className="week-heading" dateTime={localDay(day)}>
-        {day.toLocaleDateString("it-IT",{weekday:"short",day:"numeric"})}</time>)}
+      <div className="calendar-grid week-days"><span aria-hidden="true"/>{days.map((day,i)=>
+        <button key={localDay(day)} className="week-heading" aria-pressed={localDay(day)===selected}
+          aria-label={localDay(day)+" · "+(columns[i].length+allDay[i].length)+" voci"} onClick={()=>onSelect(day)}>
+          <time dateTime={localDay(day)}>{day.toLocaleDateString("it-IT",{weekday:"short",day:"numeric"})}</time>
+        </button>)}</div>
+      {allDay.some(items=>items.length>0) && <><span className="week-all-day-label" title="Tutto il giorno">gg</span>
+        {allDay.map((items,i)=><div className="week-all-day" key={localDay(days[i])}>{items.map(e=>
+          <Link key={e.key} to={"/academic?sezione="+e.source} title={e.title}>{e.title}</Link>)}</div>)}</>}
       <div className="week-hours" aria-hidden="true">{hours.map(h=><span key={h}>{String(h).padStart(2,"0")}</span>)}</div>
       {columns.map((slots,i)=><div className="week-column" key={localDay(days[i])}>{slots.map(({event,start,end,lane,lanes})=>{
         const from=clock.format(new Date(event.starts_at));

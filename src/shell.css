@@ -95,7 +95,19 @@ main .command-hero,.nexus-report-header { background:radial-gradient(110% 160% a
 
 [data-widget][data-drop] {outline:2px dashed rgb(var(--accent));outline-offset:3px;border-radius:var(--card-radius)}
 
-.calendar-views { grid-template-columns:repeat(3,1fr); }
+.calendar-toolbar,.calendar-pills {display:flex;align-items:center;gap:6px;flex-wrap:wrap;}
+.calendar-toolbar {justify-content:space-between;}
+.calendar-pills button {padding:5px 11px;border:1px solid rgb(var(--nexus-line));border-radius:999px;color:rgb(var(--nexus-mute));font-size:.8rem;}
+.calendar-pills [aria-pressed=true] {border-color:rgb(var(--accent));background:rgb(var(--accent)/.14);color:rgb(var(--accent));}
+.calendar-period-title {padding:12px 14px 8px;font-weight:600;text-transform:capitalize;}
+.calendar-sidebar {display:grid;gap:12px;}
+.calendar-sidebar h2 {font-weight:600;}
+.calendar-sidebar li {display:flex;gap:8px;align-items:baseline;padding:5px 0;font-size:.85rem;}
+.calendar-sidebar time {white-space:nowrap;color:rgb(var(--accent));font:11px var(--shell-mono);}
+.calendar-sidebar li a {overflow-wrap:anywhere;}
+.calendar-sidebar p {font-size:.85rem;color:rgb(var(--nexus-mute));}
+.calendar-create-slot:empty {display:none;}
+.calendar-create-button {width:100%;border-radius:8px;background:rgb(var(--accent));color:rgb(var(--nexus-ink));padding:8px 12px;font-weight:600;}
 .calendar-workbench {display:grid;grid-template-columns:minmax(0,2.4fr) minmax(150px,1fr);gap:14px;align-items:start;}
 .calendar-source-panel,.calendar-agenda {padding:14px;border:1px solid rgb(var(--nexus-line));border-radius:var(--card-radius);}
 .calendar-source-panel legend,.calendar-agenda h2 {font-weight:600;}
@@ -111,7 +123,11 @@ main .command-hero,.nexus-report-header { background:radial-gradient(110% 160% a
 .calendar-agenda time,.calendar-agenda li>span {color:rgb(var(--nexus-mute));font:12px var(--shell-mono);}
 .calendar-week-scroll {overflow:auto;max-height:440px;scrollbar-color:rgb(var(--nexus-mute)) rgb(var(--nexus-panel));}
 .calendar-week-table {--week-hour:40px;display:grid;grid-template-columns:30px repeat(7,minmax(78px,1fr));min-width:576px;}
-.calendar-week-table>.week-heading,.calendar-week-table>div:first-child {position:sticky;top:0;z-index:1;background:rgb(var(--nexus-panel));border-bottom:1px solid rgb(var(--nexus-line));}
+.calendar-week-table .week-days {grid-column:1/-1;display:grid;grid-template-columns:30px repeat(7,minmax(78px,1fr));position:sticky;top:0;z-index:1;background:rgb(var(--nexus-panel));}
+.calendar-grid.week-days button.week-heading {min-height:30px;align-items:center;justify-content:center;text-align:center;padding:3px;}
+.week-all-day-label,.week-all-day {border-bottom:1px solid rgb(var(--nexus-line));color:rgb(var(--nexus-mute));font-size:.7rem;}
+.week-all-day-label {align-self:center;text-align:center;}
+.week-all-day a {display:block;padding:2px;color:rgb(var(--accent));overflow-wrap:anywhere;}
 .week-heading {text-align:center;padding:5px 0;font:11px var(--shell-mono);}
 .week-hours {display:grid;color:rgb(var(--nexus-mute));font:11px var(--shell-mono);}
 .week-hours span {height:var(--week-hour);padding:3px;}

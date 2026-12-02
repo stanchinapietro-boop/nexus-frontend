@@ -1,5 +1,6 @@
 import {localDay,req} from "../api";
 import {calendarSearch} from "../calendarNavigation";
+import {createPortal} from "react-dom";
 import { useEffect, useRef, useState, type Dispatch, type SetStateAction, type FormEvent } from "react";
 import { useSearchParams } from "react-router-dom";
 import EventReferences from "./EventReferences";
@@ -14,7 +15,9 @@ function localInput(stamp: string) {
   const d = new Date(stamp);
   return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,16);
 }
-export default function PersonalEvents({ month, rows, setRows, loadFailed, showRegister }: { month: string; rows:LifeEvent[]|null; setRows:Dispatch<SetStateAction<LifeEvent[]|null>>; loadFailed:boolean; showRegister:boolean }) {
+type Props={month:string; rows:LifeEvent[]|null; setRows:Dispatch<SetStateAction<LifeEvent[]|null>>; loadFailed:boolean;
+  showRegister:boolean; createTools:HTMLDivElement|null; selectedDay:string};
+export default function PersonalEvents({ month, rows, setRows, loadFailed, showRegister, createTools, selectedDay }:Props) {
   const [params,setParams] = useSearchParams();
   const id = params.get("evento");
   function returnToCalendar(){setParams(calendarSearch(params,{giorno:params.get("giorno")||localDay()}));}
@@ -43,12 +46,12 @@ export default function PersonalEvents({ month, rows, setRows, loadFailed, showR
     return ()=>controller.abort();
   },[id,available]);
   function newDraft(){
-    setEditing(null);setDraft({...blank});setFrequency("");setOccurrences(4);request.current=null;
+    setEditing(null);setDraft({...blank,start:selectedDay+"T09:00"});setFrequency("");setOccurrences(4);request.current=null;
   }
   const [busy,setBusy] = useState(false);
   const [error,setError] = useState("");
   useEffect(()=>{
-    if(params.has("nuovo")) { newDraft(); setParams(calendarSearch(params,{}), {replace:true}); }
+    if(params.has("nuovo")) { newDraft(); setParams(calendarSearch(params,{giorno:selectedDay}), {replace:true}); }
   },[params,setParams]);
   useEffect(() => {
     const selected = rows?.find(row => String(row.id) === id);
@@ -80,8 +83,11 @@ export default function PersonalEvents({ month, rows, setRows, loadFailed, showR
     catch {setError("Eliminazione non riuscita.");} finally {setBusy(false);}
   }
   const visible=rows?.filter(r => id ? String(r.id)===id : localInput(r.starts_at).startsWith(month));
+  const createButton=!draft && createTools && createPortal(
+    <button disabled={busy} className="calendar-create-button" onClick={newDraft}>Nuovo evento</button>,createTools);
+  if(!draft && !id && !showRegister && !error)return createButton;
   return <section className="space-y-3 rounded-xl border border-line bg-panel p-4"><header className="flex flex-wrap items-center justify-between gap-2">
-    <h2 className="text-xl font-semibold">Eventi personali</h2>{!draft && <button disabled={busy} className={button} onClick={newDraft}>Nuovo evento</button>}</header>
+    <h2 className="text-xl font-semibold">Eventi personali</h2>{createButton}</header>
     {error && <p role="alert">{error}</p>}
     {draft ? <form onSubmit={save}><fieldset disabled={busy} className="space-y-2">
       <label className="block">Titolo<input required autoFocus maxLength={180} value={draft.title} className={field} onChange={e=>setDraft({...draft,title:e.target.value})}/></label>
