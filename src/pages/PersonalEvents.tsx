@@ -1,4 +1,5 @@
-import {req} from "../api";
+import {localDay,req} from "../api";
+import {calendarSearch} from "../calendarNavigation";
 import { useEffect, useRef, useState, type Dispatch, type SetStateAction, type FormEvent } from "react";
 import { useSearchParams } from "react-router-dom";
 import EventReferences from "./EventReferences";
@@ -13,9 +14,10 @@ function localInput(stamp: string) {
   const d = new Date(stamp);
   return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,16);
 }
-export default function PersonalEvents({ month, rows, setRows, loadFailed }: { month: string; rows:LifeEvent[]|null; setRows:Dispatch<SetStateAction<LifeEvent[]|null>>; loadFailed:boolean }) {
+export default function PersonalEvents({ month, rows, setRows, loadFailed, showRegister }: { month: string; rows:LifeEvent[]|null; setRows:Dispatch<SetStateAction<LifeEvent[]|null>>; loadFailed:boolean; showRegister:boolean }) {
   const [params,setParams] = useSearchParams();
   const id = params.get("evento");
+  function returnToCalendar(){setParams(calendarSearch(params,{giorno:params.get("giorno")||localDay()}));}
   const [draft,setDraft] = useState<typeof blank | null>(null);
   const [editing,setEditing] = useState<number | null>(null);
   const [available,setAvailable]=useState<boolean|null>(null);
@@ -46,11 +48,11 @@ export default function PersonalEvents({ month, rows, setRows, loadFailed }: { m
   const [busy,setBusy] = useState(false);
   const [error,setError] = useState("");
   useEffect(()=>{
-    if(params.has("nuovo")) { newDraft(); setParams({}, {replace:true}); }
+    if(params.has("nuovo")) { newDraft(); setParams(calendarSearch(params,{}), {replace:true}); }
   },[params,setParams]);
   useEffect(() => {
     const selected = rows?.find(row => String(row.id) === id);
-    if (selected && !params.has("giorno")) setParams({ evento: String(selected.id), giorno: localInput(selected.starts_at).slice(0,10) }, {replace:true});
+    if (selected && !params.has("giorno")) setParams(calendarSearch(params,{evento:String(selected.id),giorno:localInput(selected.starts_at).slice(0,10)}), {replace:true});
   }, [rows,id,params,setParams]);
   async function save(e: FormEvent) {
     e.preventDefault(); if (!draft || busy) return;
@@ -68,13 +70,13 @@ export default function PersonalEvents({ month, rows, setRows, loadFailed }: { m
       } else stored=[await events.save(editing,event)];
       const ids=new Set(stored.map(row=>row.id));
       setRows(old=>[...(old??[]).filter(r=>!ids.has(r.id)),...stored].sort((a,b)=>a.starts_at.localeCompare(b.starts_at)));
-      setDraft(null);setParams(stored[0]?{evento:String(stored[0].id),giorno:draft.start.slice(0,10)}:{giorno:draft.start.slice(0,10)});
+      setDraft(null);setParams(calendarSearch(params,stored[0]?{evento:String(stored[0].id),giorno:draft.start.slice(0,10)}:{giorno:draft.start.slice(0,10)}));
     } catch {setError("Salvataggio non riuscito. I campi sono ancora disponibili.");} finally {setBusy(false);}
   }
   async function remove(row: LifeEvent) {
     if (busy || !window.confirm("Eliminare l’evento «"+row.title+"»?")) return;
     setBusy(true);setError("");
-    try {await events.remove(row.id);setRows(old=>(old??[]).filter(r=>r.id!==row.id));setParams({});}
+    try {await events.remove(row.id);setRows(old=>(old??[]).filter(r=>r.id!==row.id));returnToCalendar();}
     catch {setError("Eliminazione non riuscita.");} finally {setBusy(false);}
   }
   const visible=rows?.filter(r => id ? String(r.id)===id : localInput(r.starts_at).startsWith(month));
@@ -99,10 +101,10 @@ export default function PersonalEvents({ month, rows, setRows, loadFailed }: { m
       <label className="block">Luogo<input maxLength={180} value={draft.location} className={field} onChange={e=>setDraft({...draft,location:e.target.value})}/></label>
       <label className="block">Descrizione<textarea maxLength={4000} value={draft.description} className={field} onChange={e=>setDraft({...draft,description:e.target.value})}/></label>
       <div className="flex gap-2"><button className={button}>Salva evento</button><button className={button} type="button" onClick={()=>setDraft(null)}>Annulla</button></div>
-    </fieldset></form> : <>
-      {id && <button className="text-sm text-accent" onClick={()=>setParams({})}>Tutti gli eventi del mese</button>}
+    </fieldset></form> : (id || showRegister) && <>
+      {id && <button className="text-sm text-accent" onClick={returnToCalendar}>{showRegister?"Tutti gli eventi del mese":"Torna all’agenda"}</button>}
       {!rows && !error && !loadFailed && <p role="status">Caricamento…</p>}{visible?.length===0 && <p className="text-mute">{id?"Evento non disponibile.":"Nessun evento personale in questo mese."}</p>}
-      {visible?.map(r=><article key={r.id} className="space-y-2 border-t border-line py-2"><h3 className="break-words font-semibold"><button className="text-left hover:text-accent" onClick={()=>setParams({evento:String(r.id)})}>{r.title}</button></h3>
+      {visible?.map(r=><article key={r.id} className="space-y-2 border-t border-line py-2"><h3 className="break-words font-semibold"><button className="text-left hover:text-accent" onClick={()=>setParams(calendarSearch(params,{evento:String(r.id)}))}>{r.title}</button></h3>
         <p className="text-sm text-mute">{new Date(r.starts_at).toLocaleString("it-IT")}{r.ends_at && " – "+new Date(r.ends_at).toLocaleString("it-IT")}{r.location && " · "+r.location}</p>
         {id && info && <p className="text-sm text-accent">Serie {frequencies[info.frequency].toLowerCase()} · evento {info.position} di {info.occurrences} · {info.timezone}</p>}
         {r.description && <p className="whitespace-pre-wrap break-words">{r.description}</p>}<div className="flex gap-2">
