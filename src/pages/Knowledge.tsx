@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Link,useSearchParams } from "react-router-dom";
-import {projects} from "../coreRecords";
+import {lifeApi} from "../lifeResources";
+import {events, projects} from "../coreRecords";
 import { academic, api, type Note } from "../api";
 
 type Draft = { id?: number; title: string; content: string };
@@ -10,14 +11,22 @@ const button = "rounded-lg border border-line px-3 py-2 hover:bg-raised";
 function tags(text:string) {
   return [...new Set(Array.from(text.matchAll(/(?:^|\s)#([\p{L}\p{N}_-]+)/gu),m=>m[1].toLocaleLowerCase("it")))];
 }
-const reference=/\[\[(nota|progetto|attivita):([1-9][0-9]{0,8})\]\]/g;
+const recordTypes = {
+  nota: {label:"Nota", path:"/knowledge?nota="},
+  progetto: {label:"Progetto", path:"/projects?id="},
+  attivita: {label:"Attività", path:"/academic?sezione=activities&attivita="},
+  evento: {label:"Evento", path:"/calendar?evento="},
+  obiettivo: {label:"Obiettivo", path:"/goals?obiettivo="},
+};
+const reference=/\[\[(nota|progetto|attivita|evento|obiettivo):([1-9][0-9]{0,8})\]\]/g;
 function linkedContent(content:string,names:Map<number,string>) {
   const nodes=[];let last=0;
   for(const match of content.matchAll(reference)){
     const [token,kind,id]=match;
-    const path=kind==="nota"?"/knowledge?nota=":kind==="progetto"?"/projects?id=":"/academic?sezione=activities&attivita=";
-    nodes.push(content.slice(last,match.index),<Link className="text-accent underline" key={match.index} to={path+id}>
-      {kind==="nota"?names.get(Number(id))??"Nota "+id:(kind==="progetto"?"Progetto ":"Attività ")+id}</Link>);
+    const type=recordTypes[kind as keyof typeof recordTypes];
+    const label=kind==="nota" ? names.get(Number(id)) : undefined;
+    nodes.push(content.slice(last,match.index),<Link className="text-accent underline" key={match.index} to={type.path+id}>
+      {label ?? type.label+" "+id}</Link>);
     last=match.index!+token.length;
   }
   return [...nodes,content.slice(last)];
@@ -30,13 +39,23 @@ export default function Knowledge() {
   const [tag,setTag]=useState("");
   const [destinations,setDestinations]=useState<{token:string;title:string}[]|null>(null);
   const [pickerBusy,setPickerBusy]=useState(false);
+  const [pickerFailed,setPickerFailed]=useState(false);
   async function loadDestinations(){
     setPickerBusy(true);
-    try {
-      const [projectRows,tasks]=await Promise.all([projects.list(),academic.tasks()]);
-      setDestinations([...projectRows.map(r=>({token:"progetto:"+r.id,title:"Progetto · "+r.title})),...tasks.map(r=>({token:"attivita:"+r.id,title:"Attività · "+r.title}))]);
-    } catch {setError("Caricamento dei record collegabili non riuscito.");}
-    finally {setPickerBusy(false);}
+    setError("");
+    const sources = {progetto:projects.list(), attivita:academic.tasks(), evento:events.list(), obiettivo:lifeApi.goals()};
+    const keys = Object.keys(sources) as (keyof typeof sources)[];
+    const results = await Promise.allSettled(keys.map(key=>sources[key]));
+    const missing:string[]=[];
+    const choices=results.flatMap((result,index)=>{
+      const key=keys[index], label=recordTypes[key].label;
+      if(result.status==="rejected"){missing.push(label);return [];}
+      return result.value.map(row=>({token:key+":"+row.id,title:label+" · "+row.title}));
+    });
+    setDestinations(choices);
+    setPickerFailed(missing.length>0);
+    if(missing.length)setError("Fonti dei collegamenti indisponibili · "+missing.join(", "));
+    setPickerBusy(false);
   }
   const [query, setQuery] = useState("");
   const [loading, setLoading] = useState(true);
@@ -110,7 +129,7 @@ export default function Knowledge() {
       <label className="block">Inserisci collegamento<select aria-label="Inserisci collegamento" className={field} value="" disabled={busy} onChange={e=>{if(e.target.value)setDraft({...draft,content:draft.content+" [["+e.target.value+"]]"})}}>
         <option value="">Seleziona un record</option>{notes.filter(n=>n.id!==draft.id).map(n=><option key={n.id} value={"nota:"+n.id}>{n.title}</option>)}
         {destinations?.map(d=><option key={d.token} value={d.token}>{d.title}</option>)}</select></label>
-      {destinations===null && <button type="button" className={button} disabled={pickerBusy} onClick={()=>void loadDestinations()}>Carica progetti e attività</button>}
+      {(destinations===null || pickerFailed) && <button type="button" className={button} disabled={pickerBusy} onClick={()=>void loadDestinations()}>{pickerFailed?"Riprova caricamento record":"Carica record collegabili"}</button>}
       <div className="flex gap-3"><button disabled={busy || !draft.title.trim()} className="rounded-lg bg-accent px-4 py-2 font-medium text-black disabled:opacity-50">Salva</button>
         <button type="button" className={button} disabled={busy} onClick={() => { setDraft(null); setError(""); }}>Annulla</button></div>
     </form> : loading ? <p role="status">Caricamento…</p> : <>

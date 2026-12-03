@@ -5,7 +5,9 @@ import ThemeLibrary from "../ThemeLibrary";
 import WorkspaceSettings from "../WorkspaceSettings";
 import { isTheme, themes } from "../themes";
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import { Link } from "react-router-dom";
+import {Settings2, Search} from "lucide-react";
+import {settingsSections, type SettingsSection} from "../settingsSections";
+import { Link, useSearchParams } from "react-router-dom";
 import { api, tt, type TTStatus } from "../api";
 import { logout } from "../auth";
 import { DashboardControls } from "../DashboardLayout";
@@ -25,8 +27,9 @@ const searchTerms: Record<string,string> = {
   "Integrazioni":"ticktick attività", "Notifiche":"badge silenzioso orario",
   "Dati e connessione":"api note esportazione", "Sessione":"logout esci",
 };
-const SearchContext=createContext("");
-function matches(title:string, query:string) {
+const SearchContext=createContext({query:"",section:""});
+function matches(title:string, {query,section}:{query:string;section:string}) {
+  if(section && !settingsSections[section as SettingsSection].panels.includes(title))return false;
   return (title+" "+searchTerms[title]).toLocaleLowerCase("it").includes(query);
 }
 function Panel({ title, children }: { title: string; children: ReactNode }) {
@@ -35,7 +38,15 @@ function Panel({ title, children }: { title: string; children: ReactNode }) {
 
 export default function SettingsPage() {
   const prefs = usePrefs();
-  const [search,setSearch]=useState("");
+  const [params,setParams]=useSearchParams();
+  const search=params.get("q")??"";
+  const requested=params.get("sezione")??"";
+  const section=Object.prototype.hasOwnProperty.call(settingsSections,requested)?requested:"";
+  function filter(key:"q"|"sezione",value:string){
+    const next=new URLSearchParams(params);
+    if(value)next.set(key,value);else next.delete(key);
+    setParams(next,{replace:key==="q"});
+  }
   const query=search.trim().toLocaleLowerCase("it");
   const [zone, setZone] = useState(prefs.timeZone);
   const [zoneError, setZoneError] = useState("");
@@ -80,10 +91,20 @@ export default function SettingsPage() {
     } catch { setExportState("error"); }
     finally { exportBusy.current = false; }
   }
-  return <SearchContext.Provider value={query}><div className="mx-auto max-w-3xl space-y-4">
-    <header className="nexus-report-header"><h1 className="text-3xl font-semibold">Impostazioni</h1>
-      <label className="mt-3 block">Cerca impostazioni<input className={field+" mt-1"} value={search} type="search" onChange={e=>setSearch(e.target.value)} /></label></header>
-    {query && !Object.keys(searchTerms).some(title=>matches(title,query)) && <p role="status">Nessuna impostazione corrispondente.</p>}
+  return <SearchContext.Provider value={{query,section}}><div className="settings-center mx-auto max-w-[920px] space-y-4">
+    <header className="settings-toolbar rounded-xl border border-line bg-panel p-4">
+      <div className="flex items-center gap-3"><Settings2 aria-hidden="true" size={20} className="text-accent"/>
+        <h1 className="text-xl font-semibold">Centro di personalizzazione</h1></div>
+      <label className="settings-query"><Search aria-hidden="true" size={16}/>
+        <input aria-label="Cerca impostazioni" placeholder="Cerca impostazioni…" value={search} type="search"
+          onChange={e=>filter("q",e.target.value)}/></label>
+    </header>
+    <div className="settings-nav" role="group" aria-label="Sezioni impostazioni">
+      <button aria-pressed={!section} onClick={()=>filter("sezione","")}>Tutte</button>
+      {Object.entries(settingsSections).map(([id,item])=><button key={id} aria-pressed={section===id}
+        onClick={()=>filter("sezione",id)}>{item.label}</button>)}
+    </div>
+    {query && !Object.keys(searchTerms).some(title=>matches(title,{query,section})) && <p role="status">Nessuna impostazione corrispondente.</p>}
     {!prefsSaved() && <p role="alert" className="text-amber-300">Il browser ha bloccato il salvataggio delle preferenze.</p>}
     <Panel title="Aspetto e navigazione">
       <div className="theme-swatches" role="group" aria-label="Preset tema">{Object.entries(themes).map(([id,[name,accent]])=>

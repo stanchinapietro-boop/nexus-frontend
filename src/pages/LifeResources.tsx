@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import {useSearchParams} from "react-router-dom";
 import { Check, Plus, Trash2 } from "lucide-react";
 import { lifeApi, type LifeGoal, type LifeHabit, type LifeRoutine } from "../lifeResources";
 import { btn, field, panel } from "../planner";
@@ -10,6 +11,19 @@ export function Goals({goals,run}:{goals:LifeGoal[];run:GoalMutation}) {
   const [sort,setSort]=useState("scadenza");
   const visible=goals.filter(g=>filter==="tutti" || (filter==="raggiunti" ? g.progress===100 : g.progress!==100))
     .sort((a,b)=>sort==="scadenza"?(a.due_date??"9999").localeCompare(b.due_date??"9999"):(b.progress??0)-(a.progress??0));
+  const [params,setParams]=useSearchParams();
+  const selected=params.get("obiettivo");
+  if(selected){
+    const goal=goals.find(item=>String(item.id)===selected);
+    return <section aria-label="Dettaglio obiettivo" className="space-y-3">
+      <button className={btn} onClick={()=>{
+        const next=new URLSearchParams(params);
+        next.delete("obiettivo");
+        setParams(next);
+      }}>Tutti gli obiettivi</button>
+      {goal?<GoalCard key={goal.id} goal={goal} run={run}/>:<p>Obiettivo non disponibile.</p>}
+    </section>;
+  }
   async function create(e:React.FormEvent) {
     e.preventDefault();
     if(await run(()=>lifeApi.addGoal({title,goal_type:type,target_value:target?Number(target):null,current_value:0,unit,category,due_date:due||null}))){

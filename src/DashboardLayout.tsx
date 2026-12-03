@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { ArrowDown, ArrowUp, GripVertical, SlidersHorizontal } from "lucide-react";
+import {addWidget, duplicateWidget, type DashboardLayout} from "./dashboardWidgets";
 import {allWidgets,widgetFormats,type WidgetFormat} from "./prefs";
 import {type WidgetOptions} from "./widgetOptions";
 import { ResizableWidget } from "./ResizableWidget";
@@ -28,7 +29,7 @@ const catalog: Record<WidgetId, [string, string]> = {
   health:["Salute","Ultime sessioni di allenamento completate."],
 };
 
-type Layout = Pick<ReturnType<typeof usePrefs>, "dashboardOrder"|"dashboardHidden"|"dashboardWide"|"dashboardSizes"|"widgetSettings">;
+type Layout = DashboardLayout;
 type GridProps = {layout:Layout; move?:(id:WidgetInstance,target:WidgetInstance)=>void; resize?:(id:WidgetInstance,size:FreeSize)=>void};
 export function DashboardControls({ available = allWidgets, grid }: { available?: WidgetId[]; grid?:(props:GridProps)=>ReactNode }) {
   const prefs = usePrefs();
@@ -68,20 +69,6 @@ export function DashboardControls({ available = allWidgets, grid }: { available?
     let position = 0;
     edit({ dashboardOrder: layout.dashboardOrder.map(key => available.includes(widgetType(key)) ? reordered[position++] : key) });
   }
-  function duplicate(id: WidgetInstance) {
-    if (layout.dashboardOrder.length >= widgetLimit) return;
-    const type = widgetType(id);
-    let sequence = 1;
-    while (layout.dashboardOrder.includes(`${type}~${sequence}`)) sequence++;
-    const copy: WidgetInstance = `${type}~${sequence}`;
-    const next = [...layout.dashboardOrder];
-    next.splice(next.indexOf(id) + 1, 0, copy);
-    const sizes={...layout.dashboardSizes};
-    if(sizes[id]) sizes[copy]=sizes[id];
-    const widgetSettings={...layout.widgetSettings};
-    if(widgetSettings[id])widgetSettings[copy]={...widgetSettings[id]};
-    edit({ dashboardOrder: next, widgetSettings, dashboardSizes:sizes, dashboardWide: layout.dashboardWide.includes(id) ? [...layout.dashboardWide, copy] : layout.dashboardWide });
-  }
   function removeCopy(id: WidgetInstance) {
     const sizes={...layout.dashboardSizes};delete sizes[id];
     const widgetSettings={...layout.widgetSettings};delete widgetSettings[id];
@@ -105,7 +92,7 @@ export function DashboardControls({ available = allWidgets, grid }: { available?
           <p className="mb-2 grow text-sm text-mute">{catalog[id][1]}</p>
           <span role="status" className="text-xs text-mute">Nel layout: {count}</span>
           <button className={control} disabled={!hidden && layout.dashboardOrder.length>=widgetLimit}
-            onClick={()=>hidden ? edit({dashboardHidden:layout.dashboardHidden.filter(key=>key!==hidden)}) : order.includes(id) ? duplicate(id) : edit({dashboardOrder:[...layout.dashboardOrder,id]})}
+            onClick={()=>{const patch=addWidget(layout,id);if(patch)edit(patch);}}
             aria-label={"Aggiungi alla dashboard "+widgetNames[id]}>{hidden ? "Mostra widget" : order.includes(id) ? "Aggiungi copia" : "Aggiungi widget"}</button>
       </li>;
       })}</ul>
@@ -131,7 +118,7 @@ export function DashboardControls({ available = allWidgets, grid }: { available?
           {parseFreeSize(layout.dashboardSizes[id]) && <option value={layout.dashboardSizes[id]}>Personalizzato</option>}
           {Object.entries(widgetFormats).map(([value,label])=><option key={value} value={value}>{label}</option>)}</select>
         <button className={control} aria-label={"Duplica " + name} disabled={layout.dashboardOrder.length >= widgetLimit}
-          onClick={() => duplicate(id)}>Duplica</button>
+          onClick={()=>{const patch=duplicateWidget(layout,id);if(patch)edit(patch);}}>Duplica</button>
         {(id !== type || !defaultWidgets.includes(type)) && <button className={control} aria-label={"Rimuovi " + name} onClick={() => removeCopy(id)}>Rimuovi</button>}
         <button className={control} aria-label={"Sposta su " + name} disabled={index === 0} onClick={() => move(id, order[index - 1])}><ArrowUp size={16}/></button>
         <button className={control} aria-label={"Sposta giù " + name} disabled={index === order.length - 1} onClick={() => move(id, order[index + 1])}><ArrowDown size={16}/></button>
