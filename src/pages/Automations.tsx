@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import {Workflow} from "lucide-react";
 import ModuleHeader from "../ModuleHeader";
-import InboxRuleEditor from "../InboxRuleEditor";
-import {Link} from "react-router-dom";
+import InboxRuleEditor, {inboxActions,type InboxRule} from "../InboxRuleEditor";
+import {Link,useSearchParams} from "react-router-dom";
 import { req } from "../api";
 import CalendarFlow, {defaultFlow,validFlow,type Flow} from "../CalendarFlow";
 import ReminderLibrary from "../ReminderLibrary";
@@ -30,6 +30,10 @@ function RulePreview({rule}:{rule:Rule}){
 }
 
 export default function Automations() {
+  const [params]=useSearchParams();
+  const selected=params.get("vista");
+  const view=selected==="calendario" || selected==="inbox" || selected==="registro"?selected:"regole";
+  const [inbox,setInbox]=useState<InboxRule|null>();
   const [data, setData] = useState<Overview | null>(null);
   const [draft, setDraft] = useState<Rule | null>(null);
   const [busy, setBusy] = useState(false);
@@ -57,13 +61,38 @@ export default function Automations() {
     finally { setBusy(false); }
   }
 
+  const calendar=data?.rule;
+  const rules=[
+    {key:"calendario",name:"Promemoria calendario",when:calendar?`Evento entro ${calendar.lead_minutes} minuti`:"Evento in arrivo",
+      condition:calendar?.category,action:"Crea notifica interna",enabled:data?.available?!!calendar?.enabled:data?null:undefined},
+    {key:"inbox",name:"Smistamento Inbox",when:"Nuova voce in Inbox",condition:inbox?.tag,
+      action:inbox?inboxActions[inbox.action]:"Smista la voce",enabled:inbox===null?null:inbox?.enabled},
+  ];
   return <section className="mx-auto max-w-[920px] space-y-4">
-    <ModuleHeader icon={Workflow} eyebrow="Regole e registro" title="Automazioni" description="Collega eventi, condizioni e azioni nel tuo workspace."/>
+    <ModuleHeader icon={Workflow} eyebrow="Regole e registro" title="Automazioni" description="Collega eventi, condizioni e azioni nel tuo workspace."
+      metrics={[{label:"Regole attive",value:rules.some(r=>r.enabled===undefined)?null:rules.filter(r=>r.enabled).length},
+        {label:"Ultimi promemoria",value:data?.available?data.runs.length:null}]}/>
+    <nav aria-label="Viste automazioni" className="automation-nav">
+      {([["regole","Regole"],["calendario","Designer calendario"],["inbox","Designer Inbox"],["registro","Registro"]] as const).map(([id,label])=>
+        <Link key={id} to={id==="regole"?"/automations":"?vista="+id} aria-current={view===id?"page":undefined}>{label}</Link>)}
+    </nav>
+    {view==="regole" && <ul aria-label="Regole del workspace" className="automation-rules">
+      {rules.map(rule=><li key={rule.key} className={panel}>
+        <h2>{rule.name}</h2>
+        <div className="automation-rule-row">
+          <div><small>Quando</small>{rule.when}{rule.condition && <span>{rule.condition}</span>}</div>
+          <i aria-hidden="true"/>
+          <div><small>Allora</small>{rule.action}</div>
+          <span className="automation-state" data-active={rule.enabled===true}>{rule.enabled===true?"Attiva":rule.enabled===false?"Disattivata":rule.enabled===null?"Indisponibile":"Da verificare"}</span>
+          <Link className={btn} aria-label={"Modifica "+rule.name} to={"?vista="+rule.key}>Modifica</Link>
+        </div>
+      </li>)}
+    </ul>}
     {error && <p role="alert">{error} <button className={btn} onClick={() => setRevision(n => n+1)}>Ricarica regola</button></p>}
     {!data && !error && <p role="status">Caricamento automazioni…</p>}
     {data && !data.available && <p>Le automazioni calendario sono disabilitate in questo ambiente.</p>}
     {data && draft && <>
-      <form className={panel} onSubmit={e => { e.preventDefault(); void save(); }}>
+      <form hidden={view!=="calendario"} className={panel} onSubmit={e => { e.preventDefault(); void save(); }}>
         <h2 className="font-semibold">Promemoria calendario</h2>
         <p className="mb-3 text-sm text-mute">Crea una notifica interna quando un evento entra nell’intervallo scelto.</p>
         <fieldset disabled={busy} className="grid gap-3">
@@ -85,7 +114,7 @@ export default function Automations() {
         </fieldset>
         <p role="status" className="mt-2 text-sm">{data.rule?.enabled ? "Regola salvata e attiva" : "Regola disattivata"}</p>
       </form>
-      <section className={panel}><header className="flex items-center justify-between gap-2"><h2 className="font-semibold">Ultime esecuzioni</h2>
+      <section hidden={view!=="registro"} className={panel}><header className="flex items-center justify-between gap-2"><h2 className="font-semibold">Ultime esecuzioni</h2>
         <button className={btn} disabled={busy || JSON.stringify(draft) !== JSON.stringify(data.rule??initialRule)} onClick={() => setRevision(n => n+1)}>Aggiorna registro</button></header>
         {!data.runs.length && <p className="mt-3 text-mute">Nessun promemoria elaborato.</p>}
         <ul>{data.runs.map(run => <li key={run.event_id+"-"+run.starts_at} className="border-b border-line py-2">
@@ -94,6 +123,6 @@ export default function Automations() {
         </li>)}</ul>
       </section>
     </>}
-    <InboxRuleEditor/>
+    <div hidden={view!=="inbox"}><InboxRuleEditor saved={inbox} setSaved={setInbox}/></div>
   </section>;
 }

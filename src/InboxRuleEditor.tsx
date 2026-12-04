@@ -3,28 +3,28 @@ import {req} from "./api";
 import {btn, field, panel} from "./planner";
 import {useDraftHistory} from "./useDraftHistory";
 
-const actions={note:"Crea nota",project:"Crea progetto",task:"Crea attività scolastica"} as const;
-type Rule={enabled:boolean; tag:string; action:keyof typeof actions; version:number};
+export const inboxActions={note:"Crea nota",project:"Crea progetto",task:"Crea attività scolastica"} as const;
+export type InboxRule={enabled:boolean; tag:string; action:keyof typeof inboxActions; version:number};
 
-export default function InboxRuleEditor(){
-  const [saved,setSaved]=useState<Rule|null>(null);
+type Props={saved:InboxRule|null|undefined;setSaved:(value:InboxRule|null|undefined)=>void};
+export default function InboxRuleEditor({saved,setSaved}:Props){
   const [busy,setBusy]=useState(false),[unavailable,setUnavailable]=useState(false);
   const [attempt,retry]=useState(0),[error,setError]=useState("");
-  const history=useDraftHistory<Rule>();
+  const history=useDraftHistory<InboxRule>();
   const {value:draft,reset}=history;
   useEffect(()=>{
     const controller=new AbortController();
-    setError("");setUnavailable(false);setSaved(null);reset(null);
-    req<Rule|null>("/automations/inbox",{signal:controller.signal}).then(rule=>{
+    setError("");setUnavailable(false);setSaved(undefined);reset(null);
+    req<InboxRule|null>("/automations/inbox",{signal:controller.signal}).then(rule=>{
       if(!controller.signal.aborted){setUnavailable(rule===null);setSaved(rule);reset(rule);}
     }).catch(err=>{if(!controller.signal.aborted)setError(err.message);});
     return ()=>controller.abort();
-  },[attempt,reset]);
+  },[attempt,reset,setSaved]);
   async function save(){
     if(!draft || busy)return;
     setBusy(true);setError("");
     try{
-      const rule=await req<Rule>("/automations/inbox",{method:"PUT",body:JSON.stringify(draft)});
+      const rule=await req<InboxRule>("/automations/inbox",{method:"PUT",body:JSON.stringify(draft)});
       setSaved(rule);reset(rule);
     }catch(err){setError((err as Error).message);}
     finally{setBusy(false);}
@@ -41,8 +41,8 @@ export default function InboxRuleEditor(){
         <label>Tag della nuova voce<input className={field} required={draft.enabled} maxLength={48} pattern="[^,]+" value={draft.tag}
           onChange={e=>history.edit({...draft,tag:e.target.value})}/></label>
         <label>Azione Inbox<select className={field} value={draft.action}
-          onChange={e=>history.edit({...draft,action:e.target.value as Rule["action"]})}>
-          {Object.entries(actions).map(([id,label])=><option key={id} value={id}>{label}</option>)}</select></label>
+          onChange={e=>history.edit({...draft,action:e.target.value as InboxRule["action"]})}>
+          {Object.entries(inboxActions).map(([id,label])=><option key={id} value={id}>{label}</option>)}</select></label>
         {draft.action==="task" && <p className="sm:col-span-2 text-sm text-mute">Academic accetta titoli fino a 160 caratteri e testi fino a 1.000. Le voci più lunghe restano da elaborare in Inbox.</p>}
         <label className="sm:col-span-2"><input type="checkbox" checked={draft.enabled} onChange={e=>history.edit({...draft,enabled:e.target.checked})}/> Attiva smistamento Inbox</label>
         <div className="sm:col-span-2 flex flex-wrap gap-2">
