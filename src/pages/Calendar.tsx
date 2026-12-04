@@ -2,7 +2,7 @@ import PersonalEvents from "./PersonalEvents";
 import CalendarWeek from "./CalendarWeek";
 import ModuleHeader from "../ModuleHeader";
 import {CalendarDays} from "lucide-react";
-import {calendarSearch} from "../calendarNavigation";
+import {calendarInterval,calendarSearch} from "../calendarNavigation";
 import { useEffect, useState } from "react";
 import { Link, useLocation, useSearchParams } from "react-router-dom";
 import {events, type LifeEvent} from "../coreRecords";
@@ -32,6 +32,7 @@ export default function Calendar() {
   function changeDisplay(key:string,value:string){
     const next=new URLSearchParams(params);
     if(value)next.set(key,value);else next.delete(key);
+    if(key==="fonti" && (value==="scuola" || value==="nessuna"))next.delete("evento");
     setParams(next,{replace:true});
   }
   function changeSources(school:boolean,personal:boolean){
@@ -80,11 +81,7 @@ export default function Calendar() {
   const agenda=[
     ...(showSchool?entries:[]).map(e=>({start:e.date,end:e.date,stamp:"",title:e.title,to:"/academic?sezione="+e.source,key:e.key,source:"Scuola"})),
     ...(showPersonal?personal??[]:[]).map(e=>{
-      const start=new Date(e.starts_at);
-      const end=e.ends_at?new Date(e.ends_at):start;
-      // An event ending at midnight occupies the previous day. An instant still has a date.
-      const last=new Date(Math.max(start.getTime(),end.getTime()-1));
-      return {start:localDay(start),end:localDay(last),stamp:start.toISOString(),title:e.title,
+      return {...calendarInterval(e),title:e.title,
         to:"/calendar?"+calendarSearch(params,view==="Agenda"?{evento:String(e.id),giorno:daySelected}:{evento:String(e.id)}),key:"event-"+e.id,source:"Personali"};
     }),
   ].sort((a,b)=>a.start.localeCompare(b.start)||a.stamp.localeCompare(b.stamp)||a.title.localeCompare(b.title,"it"));
@@ -107,7 +104,7 @@ export default function Calendar() {
       <button className={button} onClick={() => selectMonth(new Date())}>Oggi</button>
       <button className={button} onClick={() => shift(1)} aria-label={view==="Settimana"?"Settimana successiva":"Mese successivo"}>→</button>
     </div></div>
-    {personalError && <p role="alert">Eventi personali indisponibili. <button className={button} onClick={()=>retryEvents(n=>n+1)}>Riprova</button></p>}
+    {personalError && (showPersonal || params.has("evento")) && <p role="alert">Eventi personali indisponibili. <button className={button} onClick={()=>retryEvents(n=>n+1)}>Riprova</button></p>}
     <div className="calendar-workbench">
     {view==="Agenda" ? <section className="calendar-surface calendar-agenda bg-panel" aria-label="Agenda cronologica">
       <header><h2>Agenda</h2><time dateTime={daySelected}>Dal {month.toLocaleDateString("it-IT")}</time></header>
@@ -144,9 +141,9 @@ export default function Calendar() {
           <Link to={e.to}>{e.title}</Link></li>)}</ul>
       </section>}
     </aside></div>
-    <PersonalEvents month={key} rows={personal} setRows={setPersonal} loadFailed={personalError} showRegister={view!=="Agenda"}
+    <PersonalEvents month={key} rows={personal} setRows={setPersonal} loadFailed={personalError} showRegister={showPersonal && view!=="Agenda"}
       createTools={createTools} selectedDay={daySelected}/>
-    {(view!=="Agenda" || error || hash) && <><h2 className="text-xl font-semibold">Scadenze scolastiche</h2>
+    {showSchool && (view!=="Agenda" || error || hash) && <><h2 className="text-xl font-semibold">Scadenze scolastiche</h2>
     {loading ? <p role="status">Caricamento…</p> : error ? <p role="alert">Impossibile caricare il calendario. <button className="underline" onClick={() => setAttempt(n => n + 1)}>Riprova</button></p>
       : !days.size ? <p className="text-mute">Nessuna scadenza scolastica in questo mese.</p>
       : Array.from(days, ([date, rows]) => <section key={date} className="rounded-xl border border-line bg-panel p-4">

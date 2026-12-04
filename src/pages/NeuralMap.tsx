@@ -27,7 +27,7 @@ export default function NeuralMap() {
   const [page, setPage] = useState<Page | null>(null);
   const [selected, setSelected] = useState<GraphNode | null>(null);
   const [zoom, setZoom] = useState(1);
-  const [view, setView] = useState<"edges" | "nodes" | "sphere">("sphere");
+  const [view, setView] = useState<"edges" | "nodes" | "sphere" | "network" | "tree">("network");
   const [attempt, setAttempt] = useState(0);
   const [error, setError] = useState("");
   useEffect(() => {
@@ -47,6 +47,11 @@ export default function NeuralMap() {
   for (const edge of page?.connections ?? []) {
     nodes.set(edge.origin.key, edge.origin);
     nodes.set(edge.destination.key, edge.destination);
+  }
+  const branches=new Map<string,{origin:GraphNode;children:GraphNode[]}>();
+  if(view==="tree")for(const {origin,destination} of page?.connections??[]){
+    if(!branches.has(origin.key))branches.set(origin.key,{origin,children:[]});
+    branches.get(origin.key)!.children.push(destination);
   }
   function node(item: GraphNode) {
     return <button className="min-w-0 flex-1 break-words rounded-xl border border-line bg-raised p-3 text-left"
@@ -68,14 +73,23 @@ export default function NeuralMap() {
     {!error && !page && <p role="status">Caricamento collegamenti…</p>}
     {page && !page.connections.length && <p className="graph-empty">{term ? "Nessun collegamento corrispondente." : relations[relation][1]}</p>}
     {!!page?.connections.length && <>
-      <div role="group" aria-label="Vista della mappa" className="flex gap-2">
+      <div role="group" aria-label="Vista della mappa" className="settings-nav">
+        <button className={btn} aria-pressed={view==="network"} onClick={()=>setView("network")}>Rete</button>
+        <button className={btn} aria-pressed={view==="sphere"} onClick={()=>setView("sphere")}>Costellazione</button>
+        <button className={btn} aria-pressed={view==="tree"} onClick={()=>setView("tree")}>Albero</button>
         <button className={btn} aria-pressed={view==="edges"} onClick={()=>setView("edges")}>Collegamenti</button>
         <button className={btn} aria-pressed={view==="nodes"} onClick={()=>setView("nodes")}>Per nodo</button>
-        <button className={btn} aria-pressed={view==="sphere"} onClick={()=>setView("sphere")}>Costellazione</button>
       </div>
       <div className="flex items-center gap-2"><button className={btn} aria-label="Riduci zoom" disabled={zoom <= 0.75} onClick={() => setZoom(z => z-.25)}>−</button>
         <span>{zoom*100}%</span><button className={btn} aria-label="Aumenta zoom" disabled={zoom >= 2} onClick={() => setZoom(z => z+.25)}>+</button></div>
-      {view==="sphere" ? <Constellation nodes={Array.from(nodes.values())} edges={page.connections} selected={selected} select={setSelected} zoom={zoom}/> :
+      {view==="sphere" || view==="network" ? <Constellation key={view} network={view==="network"} setZoom={setZoom} nodes={Array.from(nodes.values())} edges={page.connections} selected={selected} select={setSelected} zoom={zoom}/> :
+      view==="tree" ? <section className="space-y-2" aria-label="Albero delle relazioni" style={{fontSize:zoom+"rem"}}>
+        {[...branches.values()].map(({origin,children})=><details key={origin.key} className="rounded-xl border border-line bg-panel p-3">
+          <summary className="cursor-pointer break-words"><span className="text-accent">{origin.title}</span> · {children.length}</summary>
+          <Link className="my-2 inline-block text-accent" to={origin.path}>Apri {origin.title}</Link>
+          <ul className="ml-3 space-y-1 border-l border-line pl-3">{children.map(child=><li key={child.key} className="flex">{node(child)}</li>)}</ul>
+        </details>)}
+      </section> :
       <div tabIndex={0} aria-label="Mappa dei collegamenti" className="max-h-96 overflow-auto rounded-xl border border-line bg-panel p-3">
         <ul className="space-y-3" style={{width: (zoom*100)+"%", minWidth: (20*zoom)+"rem", fontSize: zoom+"rem"}}>
           {view==="nodes" ? Array.from(nodes.values(), item => <li key={item.key} className="flex">{node(item)}</li>) : page.connections.map(({origin,destination}) => <li key={origin.key+destination.key} className="flex items-center gap-2">

@@ -39,6 +39,17 @@ export function palette(id: ThemeId) {
     secondary: light?"#256672":themes[id][1], success: light?"#216950":"#7cdcb4", warning: light?"#875808":"#f1ca79",
     error:light?"#a52a29":"#ff9995", info:light?"#245f85":"#94d5ed"};
 }
+function luminance(hex:string){
+  const [r,g,b]=[1,3,5].map(offset=>{
+    const channel=parseInt(hex.slice(offset,offset+2),16)/255;
+    return channel<=0.04045?channel/12.92:((channel+0.055)/1.055)**2.4;
+  });
+  return 0.2126*r+0.7152*g+0.0722*b;
+}
+export function contrast(a:string,b:string){
+  const first=luminance(a), second=luminance(b);
+  return (Math.max(first,second)+0.05)/(Math.min(first,second)+0.05);
+}
 export function applyTheme(id: ThemeId, accent: string, colors: Colors = {}) {
   const root = document.documentElement;
   root.dataset.theme = id;

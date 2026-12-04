@@ -1,5 +1,5 @@
 import {localDay,req} from "../api";
-import {calendarSearch} from "../calendarNavigation";
+import {calendarInterval,calendarSearch} from "../calendarNavigation";
 import {createPortal} from "react-dom";
 import { useEffect, useRef, useState, type Dispatch, type SetStateAction, type FormEvent } from "react";
 import { useSearchParams } from "react-router-dom";
@@ -82,7 +82,11 @@ export default function PersonalEvents({ month, rows, setRows, loadFailed, showR
     try {await events.remove(row.id);setRows(old=>(old??[]).filter(r=>r.id!==row.id));returnToCalendar();}
     catch {setError("Eliminazione non riuscita.");} finally {setBusy(false);}
   }
-  const visible=rows?.filter(r => id ? String(r.id)===id : localInput(r.starts_at).startsWith(month));
+  const visible=rows?.filter(row=>{
+    if(id)return String(row.id)===id;
+    const {start,end}=calendarInterval(row);
+    return start.slice(0,7)<=month && end.slice(0,7)>=month;
+  });
   const createButton=!draft && createTools && createPortal(
     <button disabled={busy} className="calendar-create-button" onClick={newDraft}>Nuovo evento</button>,createTools);
   if(!draft && !id && !showRegister && !error)return createButton;
@@ -108,7 +112,7 @@ export default function PersonalEvents({ month, rows, setRows, loadFailed, showR
       <label className="block">Descrizione<textarea maxLength={4000} value={draft.description} className={field} onChange={e=>setDraft({...draft,description:e.target.value})}/></label>
       <div className="flex gap-2"><button className={button}>Salva evento</button><button className={button} type="button" onClick={()=>setDraft(null)}>Annulla</button></div>
     </fieldset></form> : (id || showRegister) && <>
-      {id && <button className="text-sm text-accent" onClick={returnToCalendar}>{showRegister?"Tutti gli eventi del mese":"Torna all’agenda"}</button>}
+      {id && <button className="text-sm text-accent" onClick={returnToCalendar}>{params.get("vista")==="agenda"?"Torna all’agenda":"Tutti gli eventi del mese"}</button>}
       {!rows && !error && !loadFailed && <p role="status">Caricamento…</p>}{visible?.length===0 && <p className="text-mute">{id?"Evento non disponibile.":"Nessun evento personale in questo mese."}</p>}
       {visible?.map(r=><article key={r.id} className="space-y-2 border-t border-line py-2"><h3 className="break-words font-semibold"><button className="text-left hover:text-accent" onClick={()=>setParams(calendarSearch(params,{evento:String(r.id)}))}>{r.title}</button></h3>
         <p className="text-sm text-mute">{new Date(r.starts_at).toLocaleString("it-IT")}{r.ends_at && " – "+new Date(r.ends_at).toLocaleString("it-IT")}{r.location && " · "+r.location}</p>

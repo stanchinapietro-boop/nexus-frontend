@@ -1,4 +1,8 @@
 import { useEffect, useState } from "react";
+import {Workflow} from "lucide-react";
+import ModuleHeader from "../ModuleHeader";
+import InboxRuleEditor from "../InboxRuleEditor";
+import {Link} from "react-router-dom";
 import { req } from "../api";
 import CalendarFlow, {defaultFlow,validFlow,type Flow} from "../CalendarFlow";
 import ReminderLibrary from "../ReminderLibrary";
@@ -21,7 +25,7 @@ function RulePreview({rule}:{rule:Rule}){
     onClick={preview}>{busy?"Ricerca eventi…":"Anteprima eventi corrispondenti"}</button>
     {error && <p role="alert">{error}</p>}
     {matches && <div role="status"><p>{matches.length ? "Eventi nell’intervallo (massimo 50)" : "Nessun evento corrispondente in questo momento."}</p>
-      <ul>{matches.map(m=><li key={m.id}>{m.title} · {new Date(m.starts_at).toLocaleString("it-IT")}</li>)}</ul></div>}
+      <ul>{matches.map(m=><li key={m.id}><Link className="text-accent" to={"/calendar?evento="+m.id}>{m.title}</Link> · {new Date(m.starts_at).toLocaleString("it-IT")}</li>)}</ul></div>}
   </div>;
 }
 
@@ -53,8 +57,8 @@ export default function Automations() {
     finally { setBusy(false); }
   }
 
-  return <section className="mx-auto max-w-3xl space-y-4">
-    <header className="nexus-report-header"><span className="command-date">Regole e registro</span><h1>Automazioni</h1></header>
+  return <section className="mx-auto max-w-[920px] space-y-4">
+    <ModuleHeader icon={Workflow} eyebrow="Regole e registro" title="Automazioni" description="Collega eventi, condizioni e azioni nel tuo workspace."/>
     {error && <p role="alert">{error} <button className={btn} onClick={() => setRevision(n => n+1)}>Ricarica regola</button></p>}
     {!data && !error && <p role="status">Caricamento automazioni…</p>}
     {data && !data.available && <p>Le automazioni calendario sono disabilitate in questo ambiente.</p>}
@@ -85,10 +89,11 @@ export default function Automations() {
         <button className={btn} disabled={busy || JSON.stringify(draft) !== JSON.stringify(data.rule??initialRule)} onClick={() => setRevision(n => n+1)}>Aggiorna registro</button></header>
         {!data.runs.length && <p className="mt-3 text-mute">Nessun promemoria elaborato.</p>}
         <ul>{data.runs.map(run => <li key={run.event_id+"-"+run.starts_at} className="border-b border-line py-2">
-          {run.status === "sent" ? "Notifica creata" : "Invio fallito"} · Evento {run.event_id} · {new Date(run.checked_at).toLocaleString("it-IT")}
+          {run.status === "sent" ? "Notifica creata" : "Invio fallito"} · <Link className="text-accent" to={"/calendar?evento="+run.event_id}>Evento {run.event_id}</Link> · {new Date(run.checked_at).toLocaleString("it-IT")}
           <small className="block text-mute">Tentativi: {run.attempts}{run.error_code && " · SQLSTATE " + run.error_code}</small>
         </li>)}</ul>
       </section>
     </>}
+    <InboxRuleEditor/>
   </section>;
 }

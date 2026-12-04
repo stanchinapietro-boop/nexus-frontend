@@ -1,4 +1,5 @@
 import {useEffect,useRef,useState,type ReactNode} from "react";
+import {useDraftHistory} from "./useDraftHistory";
 import {createPortal} from "react-dom";
 import {useLocation} from "react-router-dom";
 import {SlidersHorizontal} from "lucide-react";
@@ -13,14 +14,15 @@ const control="rounded-lg border border-line px-3 py-2 text-sm hover:bg-raised d
 function Editor({path,children,toolbar}:{path:string;children:ReactNode;toolbar:HTMLElement|null}){
   const prefs=usePrefs();
   const saved=prefs.pageLayouts[path]??prefs.pageLayouts["/"+path.split("/")[1]]??defaultSections;
-  const [draft,setDraft]=useState<Section[]|null>(null);
+  const history=useDraftHistory<Section[]>();
+  const {value:draft,edit:setDraft}=history;
   const [baseline,setBaseline]=useState("");
   const [drag,setDrag]=useState<SectionId|null>(null);
   const panel=useRef<HTMLElement>(null);
   const trigger=useRef<HTMLButtonElement>(null);
   const open=draft!==null;
   useEffect(()=>{if(open)panel.current?.focus();},[open]);
-  function close(){setDraft(null);trigger.current?.focus();}
+  function close(){history.reset(null);trigger.current?.focus();}
   const current=draft??saved;
   const conflict=draft!==null && baseline!==JSON.stringify(saved);
   function move(id:SectionId,target:SectionId){
@@ -35,7 +37,7 @@ function Editor({path,children,toolbar}:{path:string;children:ReactNode;toolbar:
     {toolbar && createPortal(<button ref={trigger} type="button" className="shell-action" aria-expanded={open}
       aria-controls={open?"nexus-page-editor":undefined} aria-label={open?"Chiudi editor pagina":"Personalizza pagina"}
       title={open?"Chiudi editor pagina":"Personalizza pagina"}
-      onClick={()=>{if(open)close();else{setBaseline(JSON.stringify(saved));setDraft(saved);}}}>
+      onClick={()=>{if(open)close();else{setBaseline(JSON.stringify(saved));history.reset(saved);}}}>
       <SlidersHorizontal size={16} aria-hidden="true"/></button>,toolbar)}
     {draft && <section id="nexus-page-editor" ref={panel} tabIndex={-1} className="rounded-xl border border-line bg-panel p-3" aria-label="Layout della pagina">
       <ul className="divide-y divide-line">{draft.map((row,i)=><li key={row.id} className="flex flex-wrap items-center gap-2 py-2"
@@ -54,6 +56,8 @@ function Editor({path,children,toolbar}:{path:string;children:ReactNode;toolbar:
       <div className="mt-2 flex flex-wrap gap-2"><button className={control} disabled={conflict} onClick={()=>{
         setPrefs({pageLayouts:{...prefs.pageLayouts,[path]:draft}});close();
       }}>Applica layout pagina</button><button className={control} onClick={close}>Annulla layout pagina</button>
+      <button className={control} disabled={!history.canUndo} onClick={history.undo}>Annulla ultimo passo</button>
+      <button className={control} disabled={!history.canRedo} onClick={history.redo}>Ripeti ultimo passo</button>
       <button className={control} onClick={()=>setDraft(defaultSections)}>Ripristina layout pagina</button></div>
       {conflict && <p role="alert">Il layout della pagina è cambiato. Riapri l’editor per aggiornare la bozza.</p>}
     </section>}
