@@ -6,6 +6,7 @@ import { Link } from "react-router-dom";
 import { academic, api, eur, fin, type Note, type StudyTask, type Summary } from "../api";
 import { events, projects, projectStates, type LifeEvent, type Project } from "../coreRecords";
 import DashboardLayout from "../DashboardLayout";
+import StatRing from "../StatRing";
 import DashboardChart from "./DashboardChart";
 import AssistantWidget from "../AssistantWidget";
 import WorkspaceSettings from "../WorkspaceSettings";
@@ -31,11 +32,9 @@ const commandViews: Record<string, Record<string, WidgetId[] | undefined>> = {
 };
 
 function CommandStat({label,value,total,to,action}:{label:string;value:number|null;total:number;to:string;action:string}) {
-  const percent = value!==null && total>0 ? Math.min(100,100*value/total) : 0;
   return <article className="command-stat bg-panel">
     <small>{label}</small><strong>{value ?? "—"}</strong>
-    <svg viewBox="0 0 40 40" className="command-ring" aria-hidden="true"><circle cx="20" cy="20" r="16"/>
-      <circle cx="20" cy="20" r="16" pathLength="100" strokeDasharray={percent+" 100"}/></svg>
+    <StatRing value={value} total={total}/>
     <Link to={to}>{action}</Link>
   </article>;
 }
