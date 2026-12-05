@@ -4,7 +4,9 @@ import {btn, field, panel} from "./planner";
 import {useDraftHistory} from "./useDraftHistory";
 
 export const inboxActions={note:"Crea nota",project:"Crea progetto",task:"Crea attività scolastica"} as const;
-export type InboxRule={enabled:boolean; tag:string; action:keyof typeof inboxActions; version:number};
+export const stepLabels={tag:"Aggiungi tag",prepend:"Anteponi testo",append:"Accoda testo"} as const;
+type Step={kind:keyof typeof stepLabels;value:string};
+export type InboxRule={enabled:boolean; tag:string; action:keyof typeof inboxActions; version:number; source?:string;steps?:Step[]};
 
 type Props={saved:InboxRule|null|undefined;setSaved:(value:InboxRule|null|undefined)=>void};
 export default function InboxRuleEditor({saved,setSaved}:Props){
@@ -29,7 +31,13 @@ export default function InboxRuleEditor({saved,setSaved}:Props){
     }catch(err){setError((err as Error).message);}
     finally{setBusy(false);}
   }
-  const dirty=draft && saved && (draft.enabled!==saved.enabled || draft.tag.trim()!==saved.tag || draft.action!==saved.action);
+  const dirty=draft && saved && JSON.stringify(draft)!==JSON.stringify(saved);
+  function moveStep(index:number,offset:number){
+    if(!draft?.steps)return;
+    const steps=[...draft.steps];
+    steps.splice(index+offset,0,...steps.splice(index,1));
+    history.edit({...draft,steps});
+  }
   return <section className={panel} aria-labelledby="inbox-rule-title">
     <h2 className="font-semibold" id="inbox-rule-title">Smistamento Inbox</h2>
     <p className="my-2 text-sm text-mute">Applica il tag a una nuova voce Inbox. La regola crea il record collegato e segna la voce come completata. Le voci con una destinazione esplicita seguono la scelta originale.</p>
@@ -40,6 +48,22 @@ export default function InboxRuleEditor({saved,setSaved}:Props){
       <fieldset disabled={busy} className="grid gap-3 sm:grid-cols-2">
         <label>Tag della nuova voce<input className={field} required={draft.enabled} maxLength={48} pattern="[^,]+" value={draft.tag}
           onChange={e=>history.edit({...draft,tag:e.target.value})}/></label>
+        {draft.steps && <><label>Fonte richiesta (facoltativa)<input className={field} value={draft.source??""} maxLength={80}
+          onChange={e=>history.edit({...draft,source:e.target.value})}/></label>
+          <fieldset className="sm:col-span-2 space-y-3"><legend>Sequenza prima della conversione</legend>
+            <ol className="space-y-2">{draft.steps.map((step,i)=><li key={i} className="grid gap-2 rounded-xl border border-line p-3 sm:grid-cols-2">
+              <label>Operazione {i+1}<select className={field} value={step.kind} onChange={e=>history.edit({...draft,
+                steps:draft.steps!.map((s,j)=>i===j?{...s,kind:e.target.value as Step["kind"]}:s)})}>
+                {Object.entries(stepLabels).map(([id,label])=><option key={id} value={id}>{label}</option>)}</select></label>
+              <label>Valore {i+1}<input required className={field} maxLength={step.kind==="tag"?48:240} pattern={step.kind==="tag"?"[^,]+":undefined} value={step.value}
+                onChange={e=>history.edit({...draft,steps:draft.steps!.map((s,j)=>i===j?{...s,value:e.target.value}:s)})}/></label>
+              <div className="flex flex-wrap gap-2 sm:col-span-2">
+                <button type="button" className={btn} aria-label={"Anticipa passo "+(i+1)} disabled={i===0} onClick={()=>moveStep(i,-1)}>Anticipa</button>
+                <button type="button" className={btn} aria-label={"Posticipa passo "+(i+1)} disabled={i===draft.steps!.length-1} onClick={()=>moveStep(i,1)}>Posticipa</button>
+                <button type="button" className={btn} aria-label={"Rimuovi passo "+(i+1)} onClick={()=>history.edit({...draft,steps:draft.steps!.filter((_,j)=>i!==j)})}>Rimuovi</button>
+              </div></li>)}</ol>
+            <button type="button" className={btn} disabled={draft.steps.length>=8} onClick={()=>history.edit({...draft,steps:[...draft.steps!,{kind:"tag",value:""}]})}>Aggiungi passo</button>
+          </fieldset></>}
         <label>Azione Inbox<select className={field} value={draft.action}
           onChange={e=>history.edit({...draft,action:e.target.value as InboxRule["action"]})}>
           {Object.entries(inboxActions).map(([id,label])=><option key={id} value={id}>{label}</option>)}</select></label>

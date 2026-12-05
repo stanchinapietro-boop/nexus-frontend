@@ -8,6 +8,7 @@ import { events, projects, projectStates, type LifeEvent, type Project } from ".
 import DashboardLayout from "../DashboardLayout";
 import DashboardChart from "./DashboardChart";
 import AssistantWidget from "../AssistantWidget";
+import TrainingWeekWidget from "../TrainingWeek";
 import LifeWidget from "./LifeWidget";
 import { widgetRows } from "../widgetOptions";
 import InboxForm from "../InboxForm";
@@ -104,6 +105,7 @@ export default function Dashboard() {
   const personalEvents = eventRows && "value" in eventRows ? eventRows.value : null;
   const upcoming = personalEvents?.filter(e => new Date(e.ends_at || e.starts_at) >= now).sort((a,b)=>Date.parse(a.starts_at)-Date.parse(b.starts_at));
   const portfolio = projectRows && "value" in projectRows ? projectRows.value : null;
+  const nextEvent=upcoming?.find(event=>Date.parse(event.starts_at)>now.getTime());
   const ongoing = portfolio?.filter(p => ["planning", "active", "paused"].includes(p.status));
   const next = inNextWeek(rows?.entries ?? [], new Date(today + "T12:00:00"));
   const retry = <button className={action} onClick={() => setAttempt(n => n + 1)}>Riprova</button>;
@@ -167,6 +169,13 @@ export default function Dashboard() {
       deadlines:<section className={panel}><h2 className="font-semibold">Attività in scadenza</h2>{!rows?unavailable(Boolean(school)):
         next.some(e=>e.source==="agenda")?<ul>{next.filter(e=>e.source==="agenda").slice(0,5).map(e=><li key={e.key}><Link to="/academic?sezione=agenda">{e.date} · {e.title}</Link></li>)}</ul>:<p>Nessuna attività nei prossimi sette giorni.</p>}</section>,
       goals:<LifeWidget kind="goals"/>,habits:<LifeWidget kind="habits"/>,health:<LifeWidget kind="health"/>,
+      training:<TrainingWeekWidget volley={false}/>,volley:<TrainingWeekWidget volley/>,
+      courses:options=><LifeWidget kind="courses" options={options}/>,grades:options=><LifeWidget kind="grades" options={options}/>,
+      study:options=><LifeWidget kind="study" options={options}/>,savings:options=><LifeWidget kind="savings" options={options}/>,
+      notices:options=><LifeWidget kind="notices" options={options}/>,
+      expenses:<section className={panel}><h2 className="font-semibold">Uscite del mese</h2>{balance?<p>{month} · {eur(balance.expense_cents)}</p>:unavailable(Boolean(finance))}</section>,
+      countdown:<section className={panel}><h2 className="font-semibold">Conto alla rovescia</h2>{!upcoming?unavailable(Boolean(eventRows)):
+        nextEvent?<p><Link className={action} to={"/calendar?evento="+nextEvent.id}>{nextEvent.title}</Link> · tra {Math.ceil((Date.parse(nextEvent.starts_at)-now.getTime())/60000)} min</p>:<p>Nessun evento futuro.</p>}</section>,
       tasks: <TodayTasks tasks={tick}/>,
       school: schoolWidget,
       focus: <div className="space-y-2"><DailyFocus key={today} day={today} options={focus} partial={!rows || !!tick.error || !tick.status}/><PlannerWeek today={today}/><Link className="text-accent" to="/life">Apri il piano del giorno</Link> · <Link className="text-accent" to="/life?tab=settimana">Settimana</Link></div>,

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import {Workflow} from "lucide-react";
 import ModuleHeader from "../ModuleHeader";
-import InboxRuleEditor, {inboxActions,type InboxRule} from "../InboxRuleEditor";
+import InboxRuleEditor, {inboxActions,stepLabels,type InboxRule} from "../InboxRuleEditor";
 import {Link,useSearchParams} from "react-router-dom";
 import { req } from "../api";
 import CalendarFlow, {defaultFlow,validFlow,type Flow} from "../CalendarFlow";
@@ -65,8 +65,8 @@ export default function Automations() {
   const rules=[
     {key:"calendario",name:"Promemoria calendario",when:calendar?`Evento entro ${calendar.lead_minutes} minuti`:"Evento in arrivo",
       condition:calendar?.category,action:"Crea notifica interna",enabled:data?.available?!!calendar?.enabled:data?null:undefined},
-    {key:"inbox",name:"Smistamento Inbox",when:"Nuova voce in Inbox",condition:inbox?.tag,
-      action:inbox?inboxActions[inbox.action]:"Smista la voce",enabled:inbox===null?null:inbox?.enabled},
+    {key:"inbox",name:"Smistamento Inbox",when:"Nuova voce in Inbox",condition:[inbox?.tag,inbox?.source].filter(Boolean).join(" · "),
+      action:inbox?[...(inbox.steps??[]).map(step=>stepLabels[step.kind]),inboxActions[inbox.action]].join(" → "):"Smista la voce",enabled:inbox===null?null:inbox?.enabled},
   ];
   return <section className="mx-auto max-w-[920px] space-y-4">
     <ModuleHeader icon={Workflow} eyebrow="Regole e registro" title="Automazioni" description="Collega eventi, condizioni e azioni nel tuo workspace."

@@ -4,7 +4,7 @@ import { applyTheme, isTheme, validColors, validSavedTheme, type Colors, type Sa
 import { useSyncExternalStore } from "react";
 import { parseFreeSize, type FreeSize } from "./widgetSizing";
 import { applyVisual, decodeVisual, defaultVisual, type Visual } from "./visual";
-import {decodePageLayouts,type PageLayouts} from "./pageLayouts";
+import {decodePageLayouts,recordNames,type PageLayouts} from "./pageLayouts";
 import {decodeNavigation,type Navigation} from "./nav";
 import {decodeCards,type CardLayouts} from "./cardLayouts";
 import {readTemplates,type ReminderTemplate} from "./reminderTemplates";
@@ -26,6 +26,8 @@ export const widgetNames = {
   clock:"Orologio", exams:"Prossimi esami", balance:"Saldo conti", income:"Entrate del mese",
   spending:"Spese per categoria", goals:"Progresso obiettivi", habits:"Abitudini di oggi",
   deadlines:"Attività in scadenza", health:"Ultimi allenamenti",
+  training:"Settimana di allenamento",volley:"Settimana Volley",
+  ...recordNames,expenses:"Uscite del mese",countdown:"Conto alla rovescia",
 } as const;
 export type WidgetId = keyof typeof widgetNames;
 export type WidgetInstance = WidgetId | `${WidgetId}~${number}`;

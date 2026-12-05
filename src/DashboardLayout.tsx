@@ -3,6 +3,7 @@ import { ArrowDown, ArrowUp, GripVertical, SlidersHorizontal } from "lucide-reac
 import {addWidget, duplicateWidget, type DashboardLayout} from "./dashboardWidgets";
 import {allWidgets,widgetFormats,type WidgetFormat} from "./prefs";
 import {type WidgetOptions} from "./widgetOptions";
+import {recordKinds} from "./pageLayouts";
 import { ResizableWidget } from "./ResizableWidget";
 import { parseFreeSize, type FreeSize } from "./widgetSizing";
 import { defaultWide, defaultWidgets, starterWidgets, prefsSaved, setPrefs, usePrefs, widgetLimit, widgetNames, widgetType, type WidgetId, type WidgetInstance } from "./prefs";
@@ -27,6 +28,12 @@ const catalog: Record<WidgetId, [string, string]> = {
   spending:["Finanza","Uscite del mese raggruppate per categoria."],goals:["Personale","Obiettivi attivi e progressi registrati."],
   habits:["Produttività","Abitudini previste oggi e completamenti."],deadlines:["Academic","Prossime attività scolastiche aperte."],
   health:["Salute","Ultime sessioni di allenamento completate."],
+  training:["Salute","Minuti, intensità dichiarata e confronto con la settimana precedente."],
+  volley:["Sport","Volume delle sessioni di pallavolo completate negli ultimi sette giorni."],
+  courses:["Academic","Materie registrate con i rispettivi docenti."],grades:["Academic","Voti registrati in ordine di data."],
+  study:["Academic","Durata e data delle sessioni di studio."],savings:["Finanza","Importi accantonati rispetto agli obiettivi."],
+  notices:["Sistema","Le ultime 50 notifiche del centro NEXUS, filtrabili per titolo."],
+  expenses:["Finanza","Totale delle uscite registrate nel mese del workspace."],countdown:["Tempo","Tempo mancante al prossimo evento del calendario."],
 };
 
 type Layout = DashboardLayout;
@@ -140,7 +147,7 @@ export function DashboardControls({ available = allWidgets, grid }: { available?
                 onChange={e=>configure({refreshSeconds:Number(e.target.value) as WidgetOptions["refreshSeconds"]})}>
                 <option value={0}>All’apertura e alla sincronizzazione</option>{[60,300,900].map(n=><option key={n} value={n}>Ogni {n/60} min</option>)}</select></label>
             </>}
-            {["notes","projects","upcoming"].includes(type) && <>
+            {["notes","projects","upcoming",...recordKinds].includes(type) && <>
               <label>Filtra per titolo<input className={control+" block w-full bg-ink"} maxLength={100} value={options.query??""} onChange={e=>configure({query:e.target.value})}/></label>
               <label>Ordina elementi<select className={control+" block bg-ink"} value={options.order??"source"} onChange={e=>configure({order:e.target.value as WidgetOptions["order"]})}>
                 <option value="source">Ordine del modulo</option><option value="title">Titolo A–Z</option><option value="reverse">Ordine inverso</option></select></label>

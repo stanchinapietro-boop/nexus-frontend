@@ -9,6 +9,7 @@ import { displayDay, usePrefs } from "../prefs";
 import VolleyMetrics from "./VolleyMetrics";
 import VolleyAnalysis from "./VolleyAnalysis";
 import {ModuleCard,ModuleCards} from "../ModuleCards";
+import {isVolleySession,TrainingWeek} from "../TrainingWeek";
 
 type Draft = Omit<LifeWorkout, "completed" | "id">;
 function empty(day: string, volley: boolean): Draft {
@@ -45,7 +46,7 @@ export default function Training({ volley }: { volley: boolean }) {
     lifeApi.workouts().then(data => { if (live) setRows(data); }).catch(e => { if (live) setError(e.message); });
     return () => { live = false; };
   }, [reload]);
-  const visible = rows?.filter(row => !volley || ["volley", "volleyball", "pallavolo", "beach volley"].includes(row.sport.toLowerCase().trim()));
+  const visible = rows?.filter(row => !volley || isVolleySession(row));
   const sports = [...new Set(visible?.map(row=>row.sport) ?? [])].sort();
   const history = visible?.filter(row => selected ? String(row.id)===selected :
     (!sport || row.sport===sport) && (period==="all" || row.day <= today && row.day >= moveDay(today,1-Number(period))));
@@ -63,6 +64,7 @@ export default function Training({ volley }: { volley: boolean }) {
     <Link className="text-accent" to={volley ? "/health" : "/volley"}>{volley ? "Tutti gli sport" : "Apri il diario Volley"}</Link>
     {error && <p role="alert">{error} <button className={btn} onClick={() => setReload(n => n+1)}>Ricarica storico</button></p>}
     <ModuleCards key={volley?"volley":"health"} group={volley?"volley":"health"}>
+    {rows && <ModuleCard id="weekly" title="Riepilogo settimanale"><TrainingWeek rows={rows} today={today} volley={volley}/></ModuleCard>}
     <ModuleCard id="entry" title="Registrazione allenamento" wide><form className={panel} onSubmit={event => {
       event.preventDefault();
       void mutate(async () => {

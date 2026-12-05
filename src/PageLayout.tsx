@@ -4,10 +4,11 @@ import {createPortal} from "react-dom";
 import {useLocation} from "react-router-dom";
 import {SlidersHorizontal} from "lucide-react";
 import {usePrefs,setPrefs} from "./prefs";
-import {defaultSections,sectionNames,type Section,type SectionId} from "./pageLayouts";
+import {defaultSections,sectionNames,recordKinds,type Section,type SectionId} from "./pageLayouts";
 import {NAV} from "./nav";
 import LifeWidget from "./pages/LifeWidget";
 import ActivityFeed from "./pages/ActivityFeed";
+import TrainingWeekWidget from "./TrainingWeek";
 import AssistantWidget from "./AssistantWidget";
 
 const control="rounded-lg border border-line px-3 py-2 text-sm hover:bg-raised disabled:opacity-40";
@@ -49,7 +50,7 @@ function Editor({path,children,toolbar}:{path:string;children:ReactNode;toolbar:
         <button className={control} disabled={!i} aria-label={"Alza "+sectionNames[row.id]} onClick={()=>move(row.id,draft[i-1].id)}>↑</button>
         <button className={control} disabled={i+1===draft.length} aria-label={"Abbassa "+sectionNames[row.id]} onClick={()=>move(row.id,draft[i+1].id)}>↓</button>
       </li>)}</ul>
-      <div className="my-2 flex flex-wrap gap-2">{(["goals","habits","health"] as const).map(kind=>{
+      <div className="my-2 flex flex-wrap gap-2">{(["goals","habits","health","training","volley",...recordKinds] as const).map(kind=>{
         const exists=draft.some(r=>r.id===kind);
         return <button key={kind} type="button" className={control} onClick={()=>setDraft(exists?draft.filter(r=>r.id!==kind):[...draft,{id:kind,visible:true,wide:false}])}>
           {(exists?"Rimuovi ":"Aggiungi ")+sectionNames[kind]}</button>;})}</div>
@@ -63,7 +64,7 @@ function Editor({path,children,toolbar}:{path:string;children:ReactNode;toolbar:
     </section>}
     <div className={"grid min-w-0 gap-4 md:grid-cols-2 "+(draft?"rounded-xl border border-dashed border-line p-2":"")}>
       {current.map(row=><div key={row.id} hidden={!row.visible} data-page-section={row.id} className={"min-w-0 "+(row.wide?"md:col-span-2":"")}>
-        {row.id==="module"?children:row.visible && (row.id==="history"?<ActivityFeed/>:row.id==="assistant"?<AssistantWidget/>:<LifeWidget kind={row.id}/>)}
+        {row.id==="module"?children:row.visible && (row.id==="history"?<ActivityFeed/>:row.id==="assistant"?<AssistantWidget/>:row.id==="training" || row.id==="volley"?<TrainingWeekWidget volley={row.id==="volley"}/>:<LifeWidget kind={row.id}/>)}
       </div>)}
     </div>
   </div>;
