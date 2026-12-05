@@ -1,11 +1,13 @@
 import {quickActions} from "./quickActions";
 import { newProfileId } from "./configuration";
 import { useState } from "react";
-import { appearance, defaultAppearance, defaultWidgets, starterWidgets, setPrefs, usePrefs, widgetNames, workspacePatch, type WidgetId, type Workspace } from "./prefs";
+import type {DashboardLayout} from "./dashboardWidgets";
+import { appearance, defaultAppearance, defaultWidgets, starterWidgets, setPrefs, usePrefs, widgetLimit, widgetNames, workspacePatch, type WidgetId, type Workspace } from "./prefs";
 
 const control = "min-h-11 rounded-lg border border-line bg-ink px-3 py-2";
 const presets: {name:string; widgets:WidgetId[]; wide:WidgetId[]}[] = [
   {name:"Minimal", widgets:["focus","capture","notes"], wide:["focus"]},
+  {name:"Dashboard del prototipo", widgets:["clock","focus","balance","tasks","habits","chart","projects"], wide:[]},
   {name:"Command Center", widgets:starterWidgets, wide:["history"]},
   {name:"Produttività", widgets:["tasks","focus","upcoming","capture","history"], wide:["focus"]},
   {name:"AI Workspace", widgets:["ai","projects","notes","capture"], wide:["ai"]},
@@ -14,15 +16,27 @@ const presets: {name:string; widgets:WidgetId[]; wide:WidgetId[]}[] = [
   {name:"Ingegneria", widgets:["projects","notes","upcoming","tasks"], wide:["projects"]},
   {name:"Cinematico", widgets:["chart","upcoming","history"], wide:["chart","upcoming","history"]},
 ];
-export default function WorkspaceSettings() {
+export default function WorkspaceSettings({panel="all"}:{panel?:"all"|"presets"|"workspace"}) {
   const prefs = usePrefs();
   const [name, setName] = useState("");
   const [confirm, setConfirm] = useState(false);
   const [presetName,setPresetName] = useState(presets[0].name);
+  type PresetLayout=Pick<DashboardLayout,"dashboardOrder"|"dashboardHidden"|"dashboardWide"|"dashboardSizes">;
+  const [lastLayout,setLastLayout]=useState<{before:PresetLayout;after:string;workspace:string}|null>(null);
   const preset = presets.find(row=>row.name===presetName)!;
   const active = prefs.profiles.find(row => row.id === prefs.activeProfile)!;
   const label = name.trim();
   const full = prefs.profiles.length >= 24;
+  const currentLayout:PresetLayout={dashboardOrder:prefs.dashboardOrder,dashboardHidden:prefs.dashboardHidden,dashboardWide:prefs.dashboardWide,dashboardSizes:prefs.dashboardSizes};
+  const nextOrder=[...new Set([...preset.widgets,...prefs.dashboardOrder])];
+  function applyPreset(){
+    const sizes={...prefs.dashboardSizes};
+    for(const id of preset.widgets)delete sizes[id];
+    const hidden=nextOrder.filter(id=>!preset.widgets.some(widget=>widget===id));
+    const after:PresetLayout={dashboardOrder:nextOrder,dashboardHidden:hidden,dashboardWide:[...preset.wide,...prefs.dashboardWide.filter(id=>hidden.includes(id))],dashboardSizes:sizes};
+    setLastLayout({before:currentLayout,after:JSON.stringify(after),workspace:active.id});
+    setPrefs(after);
+  }
   function activate(next: Workspace, profiles = prefs.profiles) {
     setPrefs(workspacePatch(prefs,next,profiles));
     setName("");
@@ -38,7 +52,7 @@ export default function WorkspaceSettings() {
     if (remaining.length) activate(remaining[0], remaining);
   }
   return <div className="space-y-3">
-    <label className="block">Workspace attivo<select className={control + " block w-full"} value={active.id}
+    {panel!=="presets" && <><label className="block">Workspace attivo<select className={control + " block w-full"} value={active.id}
       onChange={e => { const next = prefs.profiles.find(row => row.id === e.target.value); if (next) activate(next); }}>
       {prefs.profiles.map(row => <option key={row.id} value={row.id}>{row.name}</option>)}</select></label>
     <p className="text-sm text-mute">Ogni workspace conserva tema, navigazione, preferiti e layout della dashboard. I record personali sono condivisi.</p>
@@ -58,11 +72,15 @@ export default function WorkspaceSettings() {
       }}>Rinomina</button>
       <button className={control} disabled={prefs.profiles.length === 1} onClick={() => setConfirm(true)}>Elimina workspace</button>
     </div>
-    <details className="rounded-xl border border-line bg-panel p-4"><summary className="cursor-pointer font-medium">Preset dashboard</summary>
+    </>}
+    {panel!=="workspace" && <details open={panel==="presets" || undefined} className="rounded-xl border border-line bg-panel p-4"><summary className="cursor-pointer font-medium">Preset dashboard</summary>
       <label className="mt-3 block">Anteprima preset<select className={control+" ml-2"} value={presetName} onChange={e=>setPresetName(e.target.value)}>
         {presets.map(row=><option key={row.name}>{row.name}</option>)}</select></label>
       <ul aria-label="Anteprima disposizione widget" className="my-3 grid grid-cols-2 gap-2">
         {preset.widgets.map(key=><li key={key} className={"rounded-lg border border-line bg-raised p-2 text-sm "+(preset.wide.includes(key)?"col-span-2":"")}>{widgetNames[key]}</li>)}</ul>
+      <button className={control} disabled={nextOrder.length>widgetLimit} onClick={applyPreset}>Applica al workspace attivo</button>{" "}
+      {lastLayout?.workspace===active.id && lastLayout.after===JSON.stringify(currentLayout) && <button className={control}
+        onClick={()=>{setPrefs(lastLayout.before);setLastLayout(null);}}>Annulla applicazione preset</button>}{" "}
       <button className={control} disabled={full} onClick={()=>{
         const next = {id:newProfileId(), name:label || preset.name, appearance:{...appearance(prefs),
           dashboardOrder:[...preset.widgets,...defaultWidgets.filter(id=>!preset.widgets.includes(id))],
@@ -70,7 +88,7 @@ export default function WorkspaceSettings() {
         activate(next,[...prefs.profiles,next]);
       }}>Crea workspace da preset</button>
       {full && <p className="text-sm text-mute">Limite di 24 workspace raggiunto.</p>}
-    </details>
+    </details>}
     {confirm && <div className="space-y-2"><p>Eliminare la configurazione di {active.name}?</p>
       <button className={control} onClick={remove}>Conferma eliminazione</button>{" "}
       <button className={control} onClick={() => setConfirm(false)}>Annulla</button></div>}

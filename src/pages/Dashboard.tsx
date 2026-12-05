@@ -8,6 +8,8 @@ import { events, projects, projectStates, type LifeEvent, type Project } from ".
 import DashboardLayout from "../DashboardLayout";
 import DashboardChart from "./DashboardChart";
 import AssistantWidget from "../AssistantWidget";
+import WorkspaceSettings from "../WorkspaceSettings";
+import InterfaceProfiles from "../InterfaceProfiles";
 import TrainingWeekWidget from "../TrainingWeek";
 import LifeWidget from "./LifeWidget";
 import { widgetRows } from "../widgetOptions";
@@ -68,13 +70,14 @@ function WeeklyProgress({ tasks, day }: { tasks: StudyTask[]; day: string }) {
     <progress className="w-full" aria-label="Avanzamento scolastico settimanale" value={done} max={week.length}/></div>;
 }
 
-export default function Dashboard() {
+export default function Dashboard({workspaceView=false}:{workspaceView?:boolean}) {
   const prefs = usePrefs();
   const [now, setNow] = useState(() => new Date());
   const today = displayDay(now, prefs);
   const month = today.slice(0, 7);
   const [view, setView] = useState("Oggi");
   const [filter, setFilter] = useState("Panoramica");
+  const [workspacePanel,setWorkspacePanel]=useState<"presets"|"workspace"|null>(null);
   const tick = useTasks();
   const [notes, setNotes] = useState<Data<Note[]>>(null);
   const [school, setSchool] = useState<Data<{ tasks: StudyTask[]; entries: SchoolEntry[] }>>(null);
@@ -135,7 +138,7 @@ export default function Dashboard() {
   const todayEntries=(rows?.entries??[]).filter(entry=>entry.date===today);
   const future = rows?.entries.filter(entry=>!entry.completed && entry.date>today).length;
   return <div className="nexus-command">
-    <header className="nexus-report-header command-hero">
+    {!workspaceView && <><header className="nexus-report-header command-hero">
       <div className="command-icon"><House size={19} aria-hidden="true"/></div>
       <div className="command-title"><time dateTime={today} className="command-date">{now.toLocaleDateString("it-IT",getDateOptions(prefs))}</time>
         <h1>{hour < 12 ? "Buongiorno." : hour < 18 ? "Buon pomeriggio." : "Buonasera."}</h1>
@@ -149,10 +152,13 @@ export default function Dashboard() {
       return <Link className="rounded-lg border border-line bg-panel px-3 py-2 text-sm hover:border-accent" key={key} to={action.path}>{action.label}</Link>;
     })}</nav>}
     <div className="command-segments" role="group" aria-label="Vista Command Center">{Object.keys(commandViews).map(name=>
-      <button key={name} aria-pressed={view===name} onClick={()=>{setView(name);setFilter(Object.keys(commandViews[name])[0]);}}>{name}</button>)}</div>
-    <DashboardLayout selection={commandViews[view][filter]} filters={<div className="flex flex-wrap gap-2" role="group" aria-label="Filtra widget">
+      <button key={name} aria-pressed={view===name} onClick={()=>{setView(name);setFilter(Object.keys(commandViews[name])[0]);}}>{name}</button>)}</div></>}
+    <DashboardLayout workspaceView={workspaceView} selection={workspaceView?undefined:commandViews[view][filter]} filters={workspaceView?<><h1>Dashboard · {prefs.profiles.find(p=>p.id===prefs.activeProfile)?.name}</h1>
+      {([["presets","Layout"],["workspace","Workspace e profili"]] as const).map(([id,label])=><button key={id} aria-expanded={workspacePanel===id}
+        onClick={()=>setWorkspacePanel(open=>open===id?null:id)}>{label}</button>)}</>:<div className="flex flex-wrap gap-2" role="group" aria-label="Filtra widget">
       {Object.keys(commandViews[view]).map(name=><button key={name} className="command-filter" aria-pressed={filter===name} onClick={()=>setFilter(name)}>{name}</button>)}</div>}
-      summary={view==="Oggi" && filter==="Panoramica" && <div className="command-stats">
+      summary={workspaceView?(workspacePanel && <section className={panel} aria-label={workspacePanel==="presets"?"Layout della dashboard":"Workspace e profili"}>
+        <WorkspaceSettings panel={workspacePanel} key={prefs.activeProfile+workspacePanel}/>{workspacePanel==="workspace" && <InterfaceProfiles/>}</section>):view==="Oggi" && filter==="Panoramica" && <div className="command-stats">
         <CommandStat label="Attività scolastiche aperte" value={rows?openTasks.length:null} total={rows?.tasks.filter(t=>t.status!=="cancelled").length??0} to="/academic?sezione=agenda" action="Apri attività"/>
         <CommandStat label="Scadenze future" value={future??null} total={rows?.entries.filter(e=>!e.completed).length??0} to="/calendar" action="Apri calendario"/>
         <CommandStat label="In ritardo" value={rows?overdue:null} total={openTasks.length} to="/academic?sezione=agenda" action="Da recuperare"/>

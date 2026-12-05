@@ -2,7 +2,7 @@ import ModuleHeader from "../ModuleHeader";
 import {ModuleCards,ModuleCard} from "../ModuleCards";
 import { useFinanceData as useLoad } from "../useFinanceData";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Link, NavLink, Route, Routes, useLocation, useSearchParams } from "react-router-dom";
+import { Link, Route, Routes, useLocation, useSearchParams } from "react-router-dom";
 import { Wallet, ChevronLeft, ChevronRight, Plus, Search, Trash2, X } from "lucide-react";
 import { Budget, Report } from "./FinanceMore";
 import { Obiettivi, Ricorrenti } from "./FinanceMore2";
@@ -328,7 +328,30 @@ function NewTxModal({ onClose, onDone, edit }: { onClose: () => void; onDone: ()
   );
 }
 
-const TABS = [["/finance", "Home"], ["/finance/movimenti", "Movimenti"], ["/finance/conti", "Conti"], ["/finance/categorie", "Categorie"], ["/finance/budget", "Budget"], ["/finance/obiettivi", "Obiettivi"], ["/finance/ricorrenti", "Ricorrenti"], ["/finance/report", "Report"], ["/finance/impostazioni", "Impostazioni"]];
+const financeGroups=[
+  {label:"Home",tabs:[["Panoramica",""],["Report","report"],["Impostazioni","impostazioni"]]},
+  {label:"Movimenti",tabs:[["Tutti","movimenti"],["Entrate","movimenti","income"],["Uscite","movimenti","expense"],["Ricorrenti","ricorrenti"]]},
+  {label:"Conti",tabs:[["Elenco","conti"]]},
+  {label:"Budget",tabs:[["Budget","budget"],["Categorie","categorie"],["Obiettivi","obiettivi"]]},
+];
+
+function FinanceNavigation({hidden}:{hidden:string[]}){
+  const {pathname,search}=useLocation();
+  const section=pathname.split("/")[2]??"";
+  const groups=financeGroups.map(group=>({...group,tabs:group.tabs.filter(([,path])=>!hidden.includes(path))})).filter(group=>group.tabs.length);
+  const current=groups.find(group=>group.tabs.some(([,path])=>path===section));
+  function href(path:string,type?:string){
+    const params=new URLSearchParams(path==="movimenti" && section===path?search:"");
+    if(type)params.set("tipo",type);else params.delete("tipo");
+    return "/finance"+(path?"/"+path:"")+(params.size?"?"+params:"");
+  }
+  return <nav aria-label="Sezioni Finance" className="module-section-nav">
+    <div className="section-segments">{groups.map(group=><Link aria-current={current?.label===group.label?"true":undefined} key={group.label}
+      to={href(group.tabs[0][1])}>{group.label}</Link>)}</div>
+    <div className="section-pills">{current?.tabs.map(([label,path,type])=><Link key={label} to={href(path,type)}
+      aria-current={section===path && (path!=="movimenti" || (new URLSearchParams(search).get("tipo")||"")===(type||""))?"page":undefined}>{label}</Link>)}</div>
+  </nav>;
+}
 
 export default function Finance() {
   const [params, setParams] = useSearchParams();
@@ -355,12 +378,7 @@ export default function Finance() {
         metrics={[{label:"Saldo",value:summary?eur(summary.balance_cents):null},{label:"Conti",value:summary?.accounts.length??null}]}/>
       <div className="flex justify-end"><button onClick={()=>setOpen(true)} className="flex items-center gap-2 rounded-lg bg-accent px-4 py-2 font-medium text-black">
         <Plus size={18}/> Nuovo movimento</button></div>
-      <nav aria-label="Sezioni Finance" className="module-tabs">
-        {TABS.filter(([to]) => !prefs.hiddenTabs.includes(to.split("/")[2])).map(([to, label]) => (
-          <NavLink key={to} to={to} end className={({ isActive }) =>
-            `whitespace-nowrap px-4 py-2 text-sm ${isActive ? "border-b-2 border-accent text-accent" : "text-mute"}`}>{label}</NavLink>
-        ))}
-      </nav>
+      <FinanceNavigation hidden={prefs.hiddenTabs}/>
       <Routes>
         <Route index element={<Home data={summary} error={summaryError} bump={bump} onEdit={setEdit} />} />
         <Route path="movimenti" element={<Movimenti rev={rev} bump={bump} onEdit={setEdit} />} />

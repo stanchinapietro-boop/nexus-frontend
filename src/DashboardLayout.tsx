@@ -172,7 +172,8 @@ export function DashboardControls({ available = allWidgets, grid }: { available?
   </div>;
 }
 
-export default function DashboardLayout({ widgets, selection, filters, summary }: {
+export default function DashboardLayout({ widgets, selection, filters, summary,workspaceView=false }: {
+  workspaceView?:boolean;
   widgets: Partial<Record<WidgetId, ReactNode | ((options:WidgetOptions)=>ReactNode)>>;
   selection?: readonly WidgetId[];
   filters?: ReactNode;
@@ -200,7 +201,7 @@ export default function DashboardLayout({ widgets, selection, filters, summary }
     </div>;
   }
   return <>
-    <div className="command-tools">{filters}<button className={control + " gap-2"} aria-expanded={editing}
+    <div className={workspaceView?"workspace-toolbar":"command-tools"}>{filters}<button className={control + " gap-2"} aria-expanded={editing}
       aria-controls="dashboard-preferenze" onClick={() => setEditing(v => !v)}><SlidersHorizontal size={16} />{editing ? "Chiudi personalizzazione" : "Personalizza dashboard"}</button></div>
     {summary}
     {editing ? <section id="dashboard-preferenze" aria-label="Personalizzazione dashboard"><DashboardControls key={prefs.activeProfile} available={available} grid={grid}/></section> : grid({layout:prefs})}

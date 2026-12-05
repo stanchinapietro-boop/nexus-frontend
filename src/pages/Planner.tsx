@@ -11,7 +11,20 @@ import { Weekly,Areas,Blocks,FocusTimer } from "./PlannerEditors";
 import { Goals,Habits,Routines } from "./LifeResources";
 import DailyFocus from "./DailyFocus";
 import { PlanAssistant } from "./PlannerAssistant";
-const tabs=[["oggi","Oggi"],["settimana","Settimana e revisione"],["matrice","Matrice"],["tempo","Tempo"],["aree","Aree di vita"],["obiettivi","Obiettivi"],["abitudini","Abitudini e routine"],["focus","Focus"],["insights","Analisi"],["assistente","Assistente"]];
+const plannerGroups=[
+ {label:"Oggi",tabs:[["oggi","Piano"],["tempo","Tempo"],["focus","Focus"],["assistente","Assistente"]]},
+ {label:"Settimana",tabs:[["settimana","Revisione"],["matrice","Matrice"],["insights","Analisi"]]},
+ {label:"Obiettivi",tabs:[["obiettivi","Obiettivi"],["aree","Aree di vita"]]},
+ {label:"Abitudini",tabs:[["abitudini","Routine"]]},
+];
+function PlannerNavigation({tab,day,legacy}:{tab:string;day:string;legacy:boolean}){
+ const current=plannerGroups.find(group=>group.tabs.some(([key])=>key===tab))??plannerGroups[0];
+ const href=(key:string)=>"/life?tab="+key+"&giorno="+day;
+ return <nav aria-label="Sezioni Life Planner" className="module-section-nav"><div className="section-segments">{plannerGroups.map(group=>
+   <Link key={group.label} to={href(group.tabs[0][0])} aria-current={current===group?"true":undefined}>{group.label}</Link>)}</div>
+   <div className="section-pills">{current.tabs.map(([key,label])=><Link key={key} to={href(key)} aria-current={tab===key?"page":undefined}>{label}</Link>)}
+   {legacy&&<Link to="/life/archivio">Altre sezioni Life</Link>}</div></nav>;
+}
 async function load(day:string){
  const [sources,plan,week,placement,areas,blocks,sessions,history,summary]=await Promise.all([loadSources(),read<DayPlan>("days/"+day),read<Week>("weeks/"+monday(day)),read<Placement[]>("placements"),read<Area[]>("areas"),read<Block[]>("blocks"),read<Focus[]>("focus"),read<string[]>("weeks"),weekSummary(day)]);
  return {sources,plan,week,placement,areas,blocks,sessions,history,summary,day};
@@ -81,7 +94,7 @@ export default function Planner({legacy=false,assistant=false,goalsPage=false}:{
  <div className="flex flex-wrap gap-1">{!x.done&&x.complete&&<button className={btn} onClick={()=>run(x.complete!)}>Completa</button>}{!x.done&&<button className={btn} onClick={()=>{setFocusKey(x.key);navigate("focus");}}>Focus</button>}</div>
  <Organize items={items} item={x} p={place(x.key)} areas={d.areas} save={v=>{const {key,...body}=v;void run(()=>write("placements/"+encodeURIComponent(key),"PUT",body));}}/></article>;}
  return <section className="mx-auto min-w-0 max-w-[920px] space-y-4">{header}{dateControl}
- {assistant || goalsPage ? <Link to={"/life?giorno="+day} className={btn}>Apri Life Planner</Link> : <nav aria-label="Sezioni Life Planner" className="module-tabs">{tabs.map(([k,v])=><Link key={k} to={"/life?tab="+k+"&giorno="+day} aria-current={tab===k?"page":undefined} className={btn+(tab===k?" border-accent text-accent":"")}>{v}</Link>)}{legacy&&<Link className={btn} to="/life/archivio">Altre sezioni Life</Link>}</nav>}
+ {assistant || goalsPage ? <Link to={"/life?giorno="+day} className={btn}>Apri Life Planner</Link> : <PlannerNavigation tab={tab} day={day} legacy={!!legacy}/>}
  {error&&<p role="alert" className="rounded border border-red-400 p-2">{error} <button className={btn} onClick={()=>bump(v=>v+1)}>Ricarica dati</button></p>}
  {(s.missing.length>0||tick.error)&&<p role="status">Fonti indisponibili: {[...s.missing,...(tick.error?["TickTick"]:[])].join(", ")}.</p>}{tick.status&&!tick.status.connected&&<Link className="text-sm text-accent" to="/tasks">TickTick da collegare in Tasks</Link>}
  <fieldset disabled={busy} className="min-w-0 space-y-4">

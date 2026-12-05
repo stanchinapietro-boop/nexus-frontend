@@ -1,10 +1,12 @@
 import CloudSync from "./CloudSync";
 import PageLayout from "./PageLayout";
-import { lazy, Suspense, useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Link, NavLink, Route, Routes, useLocation } from "react-router-dom";
-import { Bell, Hexagon, Settings2, ListFilter, LogOut, Menu, PanelLeftClose, PanelLeftOpen, Plus, Search } from "lucide-react";
+import { Bell, Contrast, Hexagon, Settings2, ListFilter, LogOut, PanelLeftClose, PanelLeftOpen, Plus, Search } from "lucide-react";
 import { logout } from "./auth";
-import { BOTTOM, NAV, orderedNav, type NavItem } from "./nav";
+import { NAV, orderedNav, type NavItem } from "./nav";
+import MobileNavigation from "./MobileNavigation";
+import {isTheme,themes} from "./themes";
 import { getClockOptions, setPrefs, usePrefs } from "./prefs";
 import CommandPalette from "./CommandPalette";
 import QuickCapture, { openQuickCapture } from "./QuickCapture";
@@ -46,11 +48,11 @@ function ShellClock() {
     const timer = window.setInterval(() => setNow(new Date()), 10000);
     return () => window.clearInterval(timer);
   }, []);
-  return <time className="shell-clock" dateTime={now.toISOString()}>{now.toLocaleTimeString("it-IT", getClockOptions(prefs))}</time>;
+  return <time className="shell-clock" dateTime={now.toISOString()}>{now.toLocaleString("it-IT",{...getClockOptions(prefs),weekday:"short",day:"numeric",month:"short"})}</time>;
 }
 
 export default function App() {
-  const { compactSidebar: compact, favoritePaths, navOrder, hiddenTabs, navigation } = usePrefs();
+  const { compactSidebar: compact, favoritePaths, navOrder, hiddenTabs, navigation,theme,visual } = usePrefs();
   const all=orderedNav(navOrder,navigation);
   const items = all.filter(item=>!hiddenTabs.includes(item.path));
   const favorites = items.filter(item => favoritePaths.includes(item.path));
@@ -64,6 +66,20 @@ export default function App() {
   const [layoutTools,setLayoutTools] = useState<HTMLSpanElement|null>(null);
   const { pathname } = useLocation();
   const active = all.find(item => item.path === pathname || (item.path !== "/" && pathname.startsWith(item.path + "/")));
+  const scroller=useRef<HTMLElement>(null);
+  const previous=useRef(pathname);
+  useEffect(()=>{
+    if(previous.current===pathname || !scroller.current)return;
+    const index=(path:string)=>all.findIndex(item=>item.path==="/"?path==="/":path===item.path || path.startsWith(item.path+"/"));
+    const direction=index(pathname)>=index(previous.current)?1:-1;
+    previous.current=pathname;
+    scroller.current.scrollTop=0;
+    const content=scroller.current.querySelector(".shell-page-content");
+    if(content && visual.pageMotion==="on" && !["off","reduced"].includes(visual.motion) && !matchMedia("(prefers-reduced-motion: reduce)").matches){
+      const duration=visual.speed==="fast"?185:visual.speed==="slow"?390:290;
+      content.animate([{opacity:.2,transform:`translateX(${direction*26}px)`},{opacity:1,transform:"none"}],{duration,easing:"cubic-bezier(.2,.8,.2,1)"});
+    }
+  },[pathname,all,visual]);
   useEffect(() => {
     function shortcut(e: KeyboardEvent) {
       if (e.repeat || e.isComposing || !(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey || e.key.toLowerCase() !== "k") return;
@@ -97,11 +113,15 @@ export default function App() {
         <NavLink to="/notifications" title="Notifiche" aria-label="Notifiche" className="shell-action"><Bell size={16}/><NotificationBadge /></NavLink>
         <button onClick={() => openQuickCapture()} aria-label="Acquisizione rapida" title="Acquisizione rapida" className="shell-action"><Plus size={17}/></button>
         <span ref={setLayoutTools} className="shell-layout-tools"/>
+        <label className="shell-action shell-theme" title="Cambia tema"><Contrast size={16}/><select aria-label="Cambia tema" value={theme} onChange={e=>{
+          const next=e.target.value;if(isTheme(next))setPrefs({theme:next,accent:themes[next][1],colors:{}});
+        }}>{Object.entries(themes).map(([id,[label]])=><option key={id} value={id}>{label}</option>)}</select></label>
         <NavLink to="/settings" className="shell-account" aria-label="Preferenze del workspace" title="Preferenze del workspace"><Settings2 size={16}/></NavLink>
       </header>
-      <main className="shell-main min-h-0 min-w-0 flex-1 overflow-y-auto">
-        <CloudSync><PageLayout toolbar={layoutTools}><Suspense fallback={<p className="module-loading" role="status">Caricamento sezione…</p>}><Routes>
+      <main ref={scroller} className="shell-main min-h-0 min-w-0 flex-1 overflow-y-auto">
+        <div className="shell-page-content"><CloudSync><PageLayout toolbar={layoutTools}><Suspense fallback={<p className="module-loading" role="status">Caricamento sezione…</p>}><Routes>
           <Route path="/" element={<Dashboard />} />
+          <Route path="/dashboard" element={<Dashboard workspaceView/>}/>
           <Route path="/life/*" element={<Planner />} />
           <Route path="/finance/*" element={<Finance />} />
           <Route path="/academic" element={<Academic />} />
@@ -123,15 +143,10 @@ export default function App() {
           <Route path="/menu" element={<MenuPage />} />
           {NAV.filter(item => !item.ready).map(item => <Route key={item.path} path={item.path} element={<Soon item={item}/>}/>)}
           <Route path="*" element={<section><h1 className="text-xl font-semibold">Pagina non trovata</h1><Link to="/" className="mt-3 inline-block text-accent">Torna al Command Center</Link></section>}/>
-        </Routes></Suspense></PageLayout></CloudSync>
+        </Routes></Suspense></PageLayout></CloudSync></div>
       </main>
     </div>
-    <nav aria-label="Navigazione mobile" className="shell-mobile fixed inset-x-0 bottom-0 z-20 border-t border-line bg-panel/95 backdrop-blur" style={{ paddingBottom: "env(safe-area-inset-bottom)" }}>
-      <div className="mx-auto flex max-w-md items-stretch px-1">{[...BOTTOM.filter(path=>!hiddenTabs.includes(path)).map(path => all.find(item => item.path === path)!), { path: "/menu", label: "Menu", icon: Menu }].map(({ path, icon: Icon, label }) =>
-        <NavLink key={path} to={path} end={path === "/"} aria-label={label} className={({ isActive }) => "flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 text-[11px] " + (isActive ? "text-accent" : "text-mute")}>
-          <Icon size={19}/>{path === "/" && !navigation[path]?.label ? "Home" : label}
-        </NavLink>)}</div>
-    </nav>
+    <MobileNavigation items={items}/>
     {palette && <CommandPalette onDismiss={() => setPalette(false)}/>}
     <QuickCapture />
   </div>;

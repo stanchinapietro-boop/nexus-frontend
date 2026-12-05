@@ -70,14 +70,14 @@ export default function Academic() {
       description="Lezioni, compiti e verifiche, organizzati con il tuo metodo."
       metrics={[{label:"Da completare",value:loaded?pending:null},{label:"Corsi attivi",value:loaded?courses.length:null}]}/>
     {error && <p role="alert" className="mb-4 rounded-lg border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-300">{error}</p>}
-    <nav aria-label="Sezioni Academic" className="sticky top-0 z-10 mb-5 rounded-xl border border-line bg-panel/95 p-2 shadow-lg backdrop-blur">
-      <div className="grid grid-cols-4 gap-1">
+    <nav aria-label="Sezioni Academic" className="module-section-nav mb-5">
+      <div className="section-segments">
         {groups.map(g => { const active = g.id === currentGroup.id; const Icon = g.icon;
           return <button key={g.id} aria-current={active ? "true" : undefined} onClick={() => { if (!active) setSection(g.items[0].id); }}
             className={`flex items-center justify-center gap-2 rounded-lg px-2 py-2.5 text-sm transition ${active ? "bg-accent/15 text-accent" : "text-mute hover:bg-raised hover:text-white"}`}>
             <Icon size={16} /><span>{g.label}</span></button>; })}
       </div>
-      <div className="mt-2 flex flex-wrap gap-1 border-t border-line pt-2">
+      <div className="section-pills">
         {currentGroup.items.map(i => <button key={i.id} aria-current={section === i.id ? "page" : undefined} onClick={() => setSection(i.id)}
           className={`rounded-full px-3 py-1.5 text-xs transition ${section === i.id ? "bg-accent font-medium text-black" : "text-mute hover:bg-raised hover:text-white"}`}>{i.label}</button>)}
       </div>

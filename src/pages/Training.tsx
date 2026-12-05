@@ -8,6 +8,7 @@ import { btn, field, moveDay, panel } from "../planner";
 import { displayDay, usePrefs } from "../prefs";
 import VolleyMetrics from "./VolleyMetrics";
 import VolleyAnalysis from "./VolleyAnalysis";
+import VolleyCourt from "./VolleyCourt";
 import {ModuleCard,ModuleCards} from "../ModuleCards";
 import {isVolleySession,TrainingWeek} from "../TrainingWeek";
 
@@ -64,6 +65,8 @@ export default function Training({ volley }: { volley: boolean }) {
     <Link className="text-accent" to={volley ? "/health" : "/volley"}>{volley ? "Tutti gli sport" : "Apri il diario Volley"}</Link>
     {error && <p role="alert">{error} <button className={btn} onClick={() => setReload(n => n+1)}>Ricarica storico</button></p>}
     <ModuleCards key={volley?"volley":"health"} group={volley?"volley":"health"}>
+    {volley && metricsAvailable && <ModuleCard id="metrics" title="Rendimento tecnico" wide><VolleyAnalysis end={today} revision={analysisRevision}/></ModuleCard>}
+    {volley && <ModuleCard id="court" title="Schema tattico" wide><VolleyCourt/></ModuleCard>}
     {rows && <ModuleCard id="weekly" title="Riepilogo settimanale"><TrainingWeek rows={rows} today={today} volley={volley}/></ModuleCard>}
     <ModuleCard id="entry" title="Registrazione allenamento" wide><form className={panel} onSubmit={event => {
       event.preventDefault();
@@ -88,7 +91,6 @@ export default function Training({ volley }: { volley: boolean }) {
         {editing !== null && <button className={btn} type="button" onClick={reset}>Annulla modifica</button>}
       </fieldset>
     </form></ModuleCard>
-    {volley && metricsAvailable && <ModuleCard id="metrics" title="Rendimento tecnico" wide><VolleyAnalysis end={today} revision={analysisRevision}/></ModuleCard>}
     <ModuleCard id="history" title="Storico allenamenti" wide>
     <section className={panel}><h2 className="font-semibold">Storico allenamenti</h2>
       {selected ? <button className={btn} onClick={()=>setParams({})}>Torna allo storico completo</button> :

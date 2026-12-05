@@ -5,13 +5,25 @@ import { lifeApi, type LifeGoal, type LifeHabit, type LifeRoutine } from "../lif
 import { btn, field, panel } from "../planner";
 const input="w-full rounded-lg border border-line bg-panel px-3 py-2 text-sm text-white outline-none focus:border-accent";
 type GoalMutation=(fn:()=>Promise<unknown>)=>Promise<boolean>;
+const goalCategories:Record<string,string>={personal:"Personale",personale:"Personale",career:"Carriera",carriera:"Carriera",fitness:"Fitness",study:"Studio",studio:"Studio"};
+const goalCategory=(value:string)=>goalCategories[value.trim().toLocaleLowerCase("it")]??value.trim();
 export function Goals({goals,run}:{goals:LifeGoal[];run:GoalMutation}) {
   const [title,setTitle]=useState(""),[type,setType]=useState("completion"),[target,setTarget]=useState(""),[unit,setUnit]=useState("");
   const [category,setCategory]=useState("personal"),[due,setDue]=useState(""),[filter,setFilter]=useState("tutti");
   const [sort,setSort]=useState("scadenza");
-  const visible=goals.filter(g=>filter==="tutti" || (filter==="raggiunti" ? g.progress===100 : g.progress!==100))
-    .sort((a,b)=>sort==="scadenza"?(a.due_date??"9999").localeCompare(b.due_date??"9999"):(b.progress??0)-(a.progress??0));
   const [params,setParams]=useSearchParams();
+  const selectedCategory=params.get("categoria")??"";
+  const categories=[...new Set(["Carriera","Fitness","Studio","Personale",...goals.map(g=>goalCategory(g.category)),selectedCategory].filter(Boolean))];
+  const [query,setQuery]=useState("");
+  function chooseCategory(value:string){
+    const next=new URLSearchParams(params);
+    if(value)next.set("categoria",value);else next.delete("categoria");
+    setParams(next,{preventScrollReset:true});
+  }
+  const visible=goals.filter(g=>(filter==="tutti" || (filter==="raggiunti" ? g.progress===100 : g.progress!==100))
+      && (!selectedCategory || goalCategory(g.category)===selectedCategory)
+      && g.title.toLocaleLowerCase("it").includes(query.trim().toLocaleLowerCase("it")))
+    .sort((a,b)=>sort==="scadenza"?(a.due_date??"9999").localeCompare(b.due_date??"9999"):(b.progress??0)-(a.progress??0));
   const selected=params.get("obiettivo");
   if(selected){
     const goal=goals.find(item=>String(item.id)===selected);
@@ -31,6 +43,11 @@ export function Goals({goals,run}:{goals:LifeGoal[];run:GoalMutation}) {
     }
   }
   return <div className="space-y-3"><div className="command-tools">
+    <div role="group" aria-label="Categoria obiettivi" className="section-pills">
+      {["",...categories].map(value=><button type="button" key={value} aria-pressed={selectedCategory===value} onClick={()=>chooseCategory(value)}>{value||"Tutti"}</button>)}
+    </div>
+    <input type="search" className="min-w-0 max-w-full rounded-lg border border-line bg-panel px-3 py-2" aria-label="Cerca obiettivi" placeholder="Cerca obiettivi…" value={query} onChange={event=>setQuery(event.target.value)}/>
+  </div><div className="command-tools">
     <div className="flex flex-wrap gap-2">{["tutti","attivi","raggiunti"].map(key=><button className="command-filter capitalize" type="button" key={key} aria-pressed={filter===key} onClick={()=>setFilter(key)}>{key}</button>)}</div>
     <label>Ordina <select className="rounded bg-panel p-2" value={sort} onChange={e=>setSort(e.target.value)}><option value="scadenza">Scadenza</option><option value="progresso">Progresso</option></select></label>
   </div><div className="grid gap-4 lg:grid-cols-[minmax(250px,.8fr)_minmax(0,1.2fr)]">
