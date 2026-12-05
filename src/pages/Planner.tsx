@@ -7,15 +7,15 @@ import { useTasks } from "./TodayTasks";
 import { tt } from "../api";
 import { loadSources } from "../plannerSources";
 import { read,write,weekSummary,budget,remainingEstimate,classify,emptyPlace,field,panel,btn,monday,moveDay,type DayPlan,type Week,type Area,type Block,type Focus,type Item,type Placement } from "../planner";
-import { Weekly,Areas,Blocks,FocusTimer } from "./PlannerEditors";
+import { Weekly,WeeklyObjectives,Areas,Blocks,FocusTimer } from "./PlannerEditors";
 import { Goals,Habits,Routines } from "./LifeResources";
 import DailyFocus from "./DailyFocus";
 import { PlanAssistant } from "./PlannerAssistant";
 const plannerGroups=[
  {label:"Oggi",tabs:[["oggi","Piano"],["tempo","Tempo"],["focus","Focus"],["assistente","Assistente"]]},
  {label:"Settimana",tabs:[["settimana","Revisione"],["matrice","Matrice"],["insights","Analisi"]]},
- {label:"Obiettivi",tabs:[["obiettivi","Obiettivi"],["aree","Aree di vita"]]},
- {label:"Abitudini",tabs:[["abitudini","Routine"]]},
+ {label:"Obiettivi",tabs:[["settimanali","Settimanali"],["obiettivi","Lungo termine"],["aree","Aree di vita"]]},
+ {label:"Abitudini",tabs:[["abitudini","Routine"],["serie","Serie"]]},
 ];
 function PlannerNavigation({tab,day,legacy}:{tab:string;day:string;legacy:boolean}){
  const current=plannerGroups.find(group=>group.tabs.some(([key])=>key===tab))??plannerGroups[0];
@@ -109,6 +109,12 @@ export default function Planner({legacy=false,assistant=false,goalsPage=false}:{
  <p>{time?`Finestra di ${time.capacity} min · ${time.occupied} min di calendario · ${plannedMins} min stimati fuori dai blocchi. ${time.remaining<0?"Sovraccarico di "+(-time.remaining):"Margine stimato "+time.remaining} min.`:"Imposta gli orari per stimare il tempo disponibile."}</p>{unknown>0&&<p className="text-sm text-mute">{unknown} elementi senza stima. Il margine considera solo le durate note.</p>}</section>}
  {tab==="tempo"&&<Blocks key={day} day={day} rows={s.calendar} links={d.blocks} items={items} projects={s.proj} run={run}/>}
  {tab==="aree"&&<Areas items={items} areas={d.areas} placements={d.placement} run={run}/>}
+ {tab==="settimanali"&&<WeeklyObjectives key={weekStart} week={d.week} items={items} save={week=>run(()=>write("weeks/"+weekStart,"PUT",week))}/>}
+ {tab==="serie"&&<section className={panel}><h2 className="font-semibold">Serie delle abitudini</h2>
+   {s.habits.length?<ul>{[...s.habits].sort((a,b)=>b.streak-a.streak||a.name.localeCompare(b.name,"it")).map(habit=>
+     <li className="flex items-center justify-between gap-3 border-b border-line py-3" key={habit.id}><span>{habit.name}</span>
+       <strong>{habit.streak} {habit.streak===1?"giorno":"giorni"}</strong></li>)}</ul>:<p>Nessuna abitudine registrata.</p>}
+   <Link className="text-accent" to={"/life?tab=abitudini&giorno="+day}>Registra un completamento</Link></section>}
  {tab==="obiettivi"&&<><Goals goals={s.goals} run={run}/>
  <section className={panel}><h2 className="font-semibold">Progetti e obiettivi</h2>
  {!s.proj.length && <p className="text-sm text-mute">Nessun progetto disponibile.</p>}

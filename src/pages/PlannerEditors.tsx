@@ -5,13 +5,23 @@ import type { LifeEvent, Project } from "../coreRecords";
 import { btn,field,panel,write,moveDay,type Week,type Item,type Placement,type Area,type Focus,type Block } from "../planner";
 export type Run=(fn:()=>Promise<unknown>)=>Promise<boolean>;
 const dateText=(d:Date)=>new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,16);
+export function WeeklyObjectives({week,items,save}:{week:Week;items:Item[];save:(week:Week)=>Promise<boolean>}){
+ const [title,setTitle]=useState(""),[main,setMain]=useState(true),[link,setLink]=useState("");
+ const submit=async(e:FormEvent)=>{e.preventDefault();const next={...week,objectives:[...week.objectives,{title:title.trim(),main,done:false,links:link?[link]:[]}]};
+ if(await save(next)){setTitle("");setLink("");}};
+ return <section className={panel}><h2 className="font-semibold">Obiettivi della settimana</h2>
+ {week.objectives.map((o,i)=><div key={i} className="flex flex-wrap items-center gap-2"><label className="flex-1"><input type="checkbox" checked={o.done} onChange={()=>save({...week,objectives:week.objectives.map((v,k)=>k===i?{...v,done:!v.done}:v)})}/> {o.title} {o.main?"· principale":""}</label>
+ {o.links.map(k=><span className="text-sm text-mute" key={k}>{items.find(x=>x.key===k)?.title??"Riferimento non disponibile"}</span>)}<button className={btn} onClick={()=>save({...week,objectives:week.objectives.filter((_,k)=>k!==i)})}>Rimuovi</button></div>)}
+ <form onSubmit={submit} className="space-y-2"><label>Obiettivo settimanale<input className={field} required maxLength={180} value={title} onChange={e=>setTitle(e.target.value)}/></label>
+ <label><input type="checkbox" checked={main} onChange={e=>setMain(e.target.checked)}/> Principale (massimo tre)</label>
+ <label className="block">Collega un’attività<select className={field} value={link} onChange={e=>setLink(e.target.value)}><option value="">Nessuna</option>{items.filter(x=>!x.done).map(x=><option key={x.key} value={x.key}>{x.title}</option>)}</select></label>
+ <button className={btn} disabled={main&&week.objectives.filter(x=>x.main).length>=3}>Aggiungi obiettivo</button></form></section>;
+}
 export function Weekly({week,items,placements,save,history,openWeek,day,habits,routines}:{habits:LifeHabit[];routines:LifeRoutine[];week:Week;items:Item[];placements:Placement[];save:(v:Week)=>Promise<boolean>;history:string[];openWeek:(d:string)=>void;day:string}){
- const [draft,setDraft]=useState(week),[title,setTitle]=useState(""),[main,setMain]=useState(true),[link,setLink]=useState("");
+ const [draft,setDraft]=useState(week);
  useEffect(()=>{setDraft(week);},[week]);
  const scheduled=items.filter(x=>{const d=placements.find(p=>p.key===x.key)?.scheduled??x.due;return d&&d>=day&&d<moveDay(day,7);});
  const weekTasks=scheduled.filter(x=>x.task);
- const submit=async(e:FormEvent)=>{e.preventDefault();const next={...draft,objectives:[...draft.objectives,{title:title.trim(),main,done:false,links:link?[link]:[]}]};
- if(await save(next)){setTitle("");setLink("");}};
  return <div className="space-y-4"><section className={panel}><h2 className="font-semibold">Piano settimanale</h2>
  <div className="flex flex-wrap gap-3"><button className={btn} onClick={()=>openWeek(moveDay(day,-7))}>Settimana precedente</button><button className={btn} onClick={()=>openWeek(moveDay(day,7))}>Settimana successiva</button></div>
  <p>{weekTasks.filter(x=>x.done).length} di {weekTasks.length} attività completate{weekTasks.length?" · "+Math.round(100*weekTasks.filter(x=>x.done).length/weekTasks.length)+"%":""}</p>
@@ -19,13 +29,7 @@ export function Weekly({week,items,placements,save,history,openWeek,day,habits,r
  <ul>{scheduled.filter(x=>(placements.find(p=>p.key===x.key)?.scheduled??x.due)===d).map(x=><li key={x.key}><Link to={x.to}>{x.done?"✓ ":""}{x.title} · {x.source}</Link></li>)}</ul>
  {habits.filter(h=>d>=h.start_date&&h.days.includes(i)&&!scheduled.some(x=>x.key==="habit-"+h.id&&(placements.find(p=>p.key===x.key)?.scheduled??x.due)===d)).map(h=><p key={h.id}><Link to="/life?tab=abitudini">{h.name} · Abitudine prevista</Link></p>)}
  {routines.filter(r=>r.days.includes(i)).map(r=><p key={r.id}><Link to="/life?tab=abitudini">{r.name} · Routine · {r.steps.reduce((n,x)=>n+x.duration_minutes,0)} min</Link></p>)}</div>)}</section>
- <section className={panel}><h2 className="font-semibold">Obiettivi della settimana</h2>
- {week.objectives.map((o,i)=><div key={i} className="flex flex-wrap items-center gap-2"><label className="flex-1"><input type="checkbox" checked={o.done} onChange={()=>save({...draft,objectives:week.objectives.map((v,k)=>k===i?{...v,done:!v.done}:v)})}/> {o.title} {o.main?"· principale":""}</label>
- {o.links.map(k=><span className="text-sm text-mute" key={k}>{items.find(x=>x.key===k)?.title??"Riferimento non disponibile"}</span>)}<button className={btn} onClick={()=>save({...draft,objectives:week.objectives.filter((_,k)=>k!==i)})}>Rimuovi</button></div>)}
- <form onSubmit={submit} className="space-y-2"><label>Obiettivo settimanale<input className={field} required maxLength={180} value={title} onChange={e=>setTitle(e.target.value)}/></label>
- <label><input type="checkbox" checked={main} onChange={e=>setMain(e.target.checked)}/> Principale (massimo tre)</label>
- <label className="block">Collega un’attività<select className={field} value={link} onChange={e=>setLink(e.target.value)}><option value="">Nessuna</option>{items.filter(x=>!x.done).map(x=><option key={x.key} value={x.key}>{x.title}</option>)}</select></label>
- <button className={btn} disabled={main&&week.objectives.filter(x=>x.main).length>=3}>Aggiungi obiettivo</button></form></section>
+ <WeeklyObjectives week={draft} items={items} save={save}/>
  <section className={panel}><h2 className="font-semibold">Revisione settimanale</h2>
  {([["achievements","Risultati raggiunti"],["obstacles","Ostacoli"],["next_week","Priorità per la prossima settimana"]] as const).map(([k,l])=><label className="block" key={k}>{l}<textarea aria-label={l} className={field} maxLength={3000} value={draft[k]} onChange={e=>setDraft({...draft,[k]:e.target.value})}/></label>)}
  <button className={btn} onClick={()=>save(draft)}>Salva revisione</button>

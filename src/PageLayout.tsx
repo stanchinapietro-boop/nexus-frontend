@@ -75,6 +75,7 @@ export default function PageLayout({children,toolbar}:{children:ReactNode;toolba
   if(path==="/" || path==="/dashboard" || !NAV.some(item=>item.path===path))return <>{children}</>;
   const params=new URLSearchParams(search);
   let section=pathname.split("/")[2] || (path==="/academic"?params.get("sezione"):path==="/life"?params.get("tab"):null);
+  if(path==="/health" && ["storico","schede"].includes(params.get("vista")??""))section=params.get("vista");
   if(path==="/projects"){
     const view=params.get("vista");
     section=params.has("id")?"dettaglio":view==="elenco" || view==="kanban"?view:"panoramica";

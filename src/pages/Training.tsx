@@ -1,6 +1,6 @@
 import ModuleHeader from "../ModuleHeader";
 import {Activity,Volleyball} from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { req } from "../api";
 import { lifeApi, type LifeWorkout } from "../lifeResources";
@@ -20,6 +20,10 @@ function empty(day: string, volley: boolean): Draft {
 export default function Training({ volley }: { volley: boolean }) {
   const [params,setParams] = useSearchParams();
   const selected = params.get("allenamento");
+  const requested=params.get("vista");
+  const view=!volley && (requested==="schede"||requested==="storico")?requested:"log";
+  const templateId=volley?null:params.get("modello");
+  const loadedTemplate=useRef<string|null>(null);
   const [period,setPeriod] = useState("all");
   const [sport,setSport] = useState("");
   const prefs = usePrefs();
@@ -48,6 +52,15 @@ export default function Training({ volley }: { volley: boolean }) {
     return () => { live = false; };
   }, [reload]);
   const visible = rows?.filter(row => !volley || isVolleySession(row));
+  useEffect(()=>{
+    if(!templateId){loadedTemplate.current=null;return;}
+    if(!rows||loadedTemplate.current===templateId)return;
+    loadedTemplate.current=templateId;
+    const source=rows.find(row=>String(row.id)===templateId);
+    if(!source){setError("Scheda di origine non disponibile.");return;}
+    setEditing(null);
+    setDraft({...empty(today,false),name:source.name,sport:source.sport,place:source.place,description:source.description,duration_minutes:source.duration_minutes});
+  },[templateId,rows,today]);
   const sports = [...new Set(visible?.map(row=>row.sport) ?? [])].sort();
   const history = visible?.filter(row => selected ? String(row.id)===selected :
     (!sport || row.sport===sport) && (period==="all" || row.day <= today && row.day >= moveDay(today,1-Number(period))));
@@ -62,19 +75,30 @@ export default function Training({ volley }: { volley: boolean }) {
       description={volley?"Allenamenti, fondamentali e rendimento per sessione.":"Allenamenti, attività e progressi nel tempo."}
       metrics={[{label:"Allenamenti",value:visible?.length??null},
         {label:"Completati",value:visible?.filter(row=>row.completed).length??null}]}/>
-    <Link className="text-accent" to={volley ? "/health" : "/volley"}>{volley ? "Tutti gli sport" : "Apri il diario Volley"}</Link>
+    {!volley && <nav aria-label="Sezioni Health" className="module-section-nav"><div className="section-segments">
+      <Link to="/health" aria-current={view==="log"?"true":undefined}>Oggi</Link>
+      <Link to="/health?vista=storico" aria-current={view!=="log"?"true":undefined}>Allenamenti</Link></div>
+      <div className="section-pills">{(view==="log"?[["log","Log"]]:[["storico","Storico"],["schede","Schede"]]).map(([id,label])=>
+        <Link key={id} to={id==="log"?"/health":"/health?vista="+id} aria-current={view===id?"page":undefined}>{label}</Link>)}
+      <Link to="/volley">Volley</Link></div></nav>}
+    {volley && <Link className="text-accent" to="/health">Tutti gli sport</Link>}
     {error && <p role="alert">{error} <button className={btn} onClick={() => setReload(n => n+1)}>Ricarica storico</button></p>}
     <ModuleCards key={volley?"volley":"health"} group={volley?"volley":"health"}>
     {volley && metricsAvailable && <ModuleCard id="metrics" title="Rendimento tecnico" wide><VolleyAnalysis end={today} revision={analysisRevision}/></ModuleCard>}
     {volley && <ModuleCard id="court" title="Schema tattico" wide><VolleyCourt/></ModuleCard>}
-    {rows && <ModuleCard id="weekly" title="Riepilogo settimanale"><TrainingWeek rows={rows} today={today} volley={volley}/></ModuleCard>}
-    <ModuleCard id="entry" title="Registrazione allenamento" wide><form className={panel} onSubmit={event => {
+    {rows && <ModuleCard id="weekly" title="Riepilogo settimanale" filtered={view!=="log"}><TrainingWeek rows={rows} today={today} volley={volley}/></ModuleCard>}
+    {!volley && <ModuleCard id="templates" title="Schede di allenamento" wide filtered={view!=="schede"}><section className={panel}>
+      <h2 className="font-semibold">Schede di allenamento</h2><p className="text-sm text-mute">Scegli una sessione registrata come base per il prossimo allenamento.</p>
+      {rows===null && !error && <p role="status">Caricamento…</p>}{rows?.length===0 && <p>Nessun allenamento registrato.</p>}
+      {rows?.map(row=><div key={row.id} className="flex flex-wrap items-center justify-between gap-2 border-t border-line py-3"><div><strong>{row.name}</strong>
+        <p className="text-sm text-mute">{row.day} · {row.sport} · {row.duration_minutes} min</p></div><Link className={btn} aria-label={"Usa come scheda "+row.name} to={"/health?modello="+row.id}>Usa come scheda</Link></div>)}</section></ModuleCard>}
+    <ModuleCard id="entry" title="Registrazione allenamento" wide filtered={view!=="log" && editing===null}><form className={panel} onSubmit={event => {
       event.preventDefault();
       void mutate(async () => {
         const result = await req<LifeWorkout>("/life/workouts" + (editing === null ? "" : "/" + editing),
           { method: editing === null ? "POST" : "PUT", body: JSON.stringify(draft) });
         setRows(old => [...(old ?? []).filter(row => row.id !== result.id), result].sort((a,b) => b.day.localeCompare(a.day)));
-        refreshAnalysis(n=>n+1);reset();
+        refreshAnalysis(n=>n+1);reset();if(templateId)setParams({}, {replace:true});
       });
     }}>
       <h2 className="font-semibold">{editing === null ? "Registra allenamento" : "Modifica allenamento"}</h2>
@@ -91,7 +115,7 @@ export default function Training({ volley }: { volley: boolean }) {
         {editing !== null && <button className={btn} type="button" onClick={reset}>Annulla modifica</button>}
       </fieldset>
     </form></ModuleCard>
-    <ModuleCard id="history" title="Storico allenamenti" wide>
+    <ModuleCard id="history" title="Storico allenamenti" wide filtered={view==="schede"}>
     <section className={panel}><h2 className="font-semibold">Storico allenamenti</h2>
       {selected ? <button className={btn} onClick={()=>setParams({})}>Torna allo storico completo</button> :
         <div className="flex flex-wrap gap-3"><label>Periodo dello storico<select className={field} value={period} onChange={e=>setPeriod(e.target.value)}>
@@ -113,7 +137,7 @@ export default function Training({ volley }: { volley: boolean }) {
           const result = await req<{completed:boolean}>("/life/workouts/"+row.id+"/complete",{method:"POST"});
           setRows(old => old?.map(item => item.id === row.id ? {...item, completed: result.completed} : item) ?? null);
         })}>{row.completed ? "Completato" : "Segna completato"}</button>
-        {metricsAvailable && <button className={btn} aria-expanded={metricsWorkout === row.id}
+        {volley && metricsAvailable && <button className={btn} aria-expanded={metricsWorkout === row.id}
           onClick={() => setMetricsWorkout(current => current === row.id ? null : row.id)}>Metriche tecniche</button>}
         {volley && metricsAvailable && metricsWorkout === row.id && <VolleyMetrics workoutId={row.id} onSaved={()=>refreshAnalysis(n=>n+1)}/>}
       </article>)}
