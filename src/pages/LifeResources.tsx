@@ -3,6 +3,7 @@ import {Link,useSearchParams} from "react-router-dom";
 import { Check, Plus, Trash2 } from "lucide-react";
 import { lifeApi, type LifeGoal, type LifeHabit, type LifeRoutine } from "../lifeResources";
 import { btn, field, panel } from "../planner";
+import StatRing from "../StatRing";
 const input="w-full rounded-lg border border-line bg-panel px-3 py-2 text-sm text-white outline-none focus:border-accent";
 type GoalMutation=(fn:()=>Promise<unknown>)=>Promise<boolean>;
 const goalCategories:Record<string,string>={personal:"Personale",personale:"Personale",career:"Carriera",carriera:"Carriera",fitness:"Fitness",study:"Studio",studio:"Studio"};
@@ -56,7 +57,18 @@ export function Goals({goals,run}:{goals:LifeGoal[];run:GoalMutation}) {
         const next=new URLSearchParams(params);if(label==="Lista")next.set("vista","lista");else next.delete("vista");setParams(next,{preventScrollReset:true});
       }}>{label}</button>)}
     </div>
-  </div><div className="grid gap-4 lg:grid-cols-[minmax(250px,.8fr)_minmax(0,1.2fr)]">
+  </div><div className="grid gap-4 lg:grid-cols-[minmax(0,1.3fr)_minmax(250px,.7fr)]">
+    <div className="min-w-0">{compact?<ul aria-label="Lista obiettivi" className="space-y-2">
+      {visible.map(goal=>{
+        const detail=new URLSearchParams(params);detail.set("obiettivo",String(goal.id));
+        return <li key={goal.id} className="goal-list-row"><Link className="block rounded-xl p-4" to={"?"+detail}>
+          <small>{goalCategory(goal.category)}</small><strong className="block break-words">{goal.title}</strong>
+          {goal.progress!==null && <><span className="goal-list-percentage"><StatRing value={goal.progress} total={100}/>{goal.progress}%</span>
+            <progress aria-label={"Avanzamento di "+goal.title} value={goal.progress} max={100}/></>}
+          {goal.due_date && <time dateTime={goal.due_date}>{goal.due_date}</time>}</Link></li>;
+      })}</ul>:<div className="grid items-start gap-3" style={{gridTemplateColumns:"repeat(auto-fit,minmax(min(100%,290px),1fr))"}}>
+        {visible.map(g=><GoalCard key={g.id} goal={g} run={run}/>)}</div>}
+      {!visible.length&&<p className="rounded-xl border border-line bg-panel p-6 text-center text-sm text-mute">Nessun obiettivo in questa vista.</p>}</div>
     <form onSubmit={create} className="h-fit space-y-2 rounded-2xl border border-line bg-panel p-4"><h2 className="font-semibold">Nuovo obiettivo</h2>
       <label className="block">Titolo<input className={input} maxLength={180} required value={title} onChange={e=>setTitle(e.target.value)}/></label>
       <label className="block">Tipo<select className={input} value={type} onChange={e=>setType(e.target.value)}><option value="completion">Da completare</option><option value="numeric">Numerico</option><option value="frequency">Frequenza</option><option value="milestone">Milestone</option></select></label>
@@ -64,16 +76,6 @@ export function Goals({goals,run}:{goals:LifeGoal[];run:GoalMutation}) {
       <label className="block">Scadenza<input type="date" className={input} value={due} onChange={e=>setDue(e.target.value)}/></label>
       {(type==="numeric" || type==="frequency") && <div className="grid grid-cols-2 gap-2"><label>Target<input className={input} type="number" min="0.001" step="any" required value={target} onChange={e=>setTarget(e.target.value)}/></label><label>Unità<input className={input} maxLength={30} value={unit} onChange={e=>setUnit(e.target.value)}/></label></div>}
       <button className="w-full rounded-lg bg-accent py-2 font-medium text-black">Crea obiettivo</button></form>
-    <div className="min-w-0">{compact?<ul aria-label="Lista obiettivi" className="divide-y divide-line rounded-xl border border-line bg-panel px-4">
-      {visible.map(goal=>{
-        const detail=new URLSearchParams(params);detail.set("obiettivo",String(goal.id));
-        return <li key={goal.id} className="flex items-center justify-between gap-3 py-3"><div className="min-w-0">
-          <Link className="break-words font-medium text-accent" to={"?"+detail}>{goal.title}</Link>
-          <p className="text-sm text-mute">{[goalCategory(goal.category),goal.due_date].filter(Boolean).join(" · ")}</p></div>
-          {goal.progress!==null && <span className="shrink-0">{goal.progress}%</span>}</li>;
-      })}</ul>:<div className="grid items-start gap-3" style={{gridTemplateColumns:"repeat(auto-fit,minmax(min(100%,290px),1fr))"}}>
-        {visible.map(g=><GoalCard key={g.id} goal={g} run={run}/>)}</div>}
-      {!visible.length&&<p className="rounded-xl border border-line bg-panel p-6 text-center text-sm text-mute">Nessun obiettivo in questa vista.</p>}</div>
   </div></div>;
 }
 function GoalCard({goal,run}:{goal:LifeGoal;run:GoalMutation}){const[value,setValue]=useState(String(goal.current_value));const[milestones,setMilestones]=useState<{id:number;title:string;due_date:string|null;completed:boolean}[]>([]);const[milestoneDue,setMilestoneDue]=useState("");const[milestoneTitle,setMilestoneTitle]=useState("");useEffect(()=>{if(goal.goal_type==="milestone")void lifeApi.milestones(goal.id).then(setMilestones).catch(()=>setMilestones([]))},[goal.id,goal.goal_type]);return <article className="rounded-2xl border border-line bg-panel p-5"><div className="flex justify-between gap-3"><div><h3 className="font-semibold">{goal.title}</h3><p className="mt-1 text-xs text-mute">{goal.goal_type} · {goal.category}{goal.due_date && " · "+goal.due_date}</p></div><div className="flex gap-3">{goal.goal_type==="completion"&&<button onClick={()=>void run(()=>lifeApi.completeGoal(goal.id))} className="text-xs text-accent">{goal.progress===100?"Riapri":"Completa"}</button>}<button aria-label="Elimina obiettivo" onClick={()=>void run(()=>lifeApi.deleteGoal(goal.id))} className="text-mute hover:text-red-400"><Trash2 size={15}/></button></div></div>{goal.progress!==null&&<><div className="mt-4 flex justify-between text-xs"><span>{goal.goal_type==="numeric"||goal.goal_type==="frequency"?`${goal.current_value} / ${goal.target_value} ${goal.unit}`:goal.goal_type==="milestone"?`${milestones.filter(m=>m.completed).length} / ${milestones.length} traguardi`:goal.progress===100?"Completato":"Da completare"}</span><span>{goal.progress}%</span></div><div className="mt-2 h-2 rounded-full bg-raised"><div className="h-2 rounded-full bg-accent" style={{width:`${goal.progress}%`}}/></div></>}{(goal.goal_type==="numeric"||goal.goal_type==="frequency")&&<form onSubmit={e=>{e.preventDefault();void run(()=>lifeApi.updateGoal(goal.id,{title:goal.title,goal_type:goal.goal_type,target_value:goal.target_value,current_value:Number(value),unit:goal.unit,category:goal.category,description:goal.description,motivation:goal.motivation,due_date:goal.due_date}))}} className="mt-3 flex gap-2"><input aria-label="Aggiorna progresso" type="number" min="0" className={input} value={value} onChange={e=>setValue(e.target.value)}/><button className="rounded-lg border border-line px-3 text-xs">Aggiorna</button></form>}{goal.goal_type==="milestone"&&<div className="mt-4 space-y-2">{milestones.map(m=><div key={m.id} className="flex items-center gap-2 text-sm"><input type="checkbox" checked={m.completed} onChange={()=>void run(()=>lifeApi.toggleMilestone(m.id)).then(()=>lifeApi.milestones(goal.id).then(setMilestones))}/><span className={m.completed?"text-mute line-through":""}>{m.title}</span>{m.due_date&&<span className="ml-auto text-xs text-mute">{m.due_date}</span>}<button aria-label="Elimina milestone" onClick={()=>void run(()=>lifeApi.deleteMilestone(m.id)).then(()=>lifeApi.milestones(goal.id).then(setMilestones))} className="text-mute"><Trash2 size={13}/></button></div>)}<form onSubmit={e=>{e.preventDefault();if(!milestoneTitle.trim())return;void run(()=>lifeApi.addMilestone(goal.id,milestoneTitle,milestoneDue||null)).then(ok=>{if(!ok)return;setMilestoneTitle("");setMilestoneDue("");return lifeApi.milestones(goal.id).then(setMilestones)})}} className="flex gap-2"><input className={input} value={milestoneTitle} onChange={e=>setMilestoneTitle(e.target.value)} placeholder="Nuovo traguardo"/><input type="date" aria-label="Scadenza traguardo" className={input} value={milestoneDue} onChange={e=>setMilestoneDue(e.target.value)}/><button aria-label="Aggiungi traguardo" className="rounded-lg border border-line px-3"><Plus size={15}/></button></form></div>}</article>}
