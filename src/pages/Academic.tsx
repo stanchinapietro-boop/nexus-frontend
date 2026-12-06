@@ -11,11 +11,12 @@ import TaskBoard from "./academic/TaskBoard";
 import StudyTracker from "./academic/StudyTracker";
 import Exams from "./academic/Exams";
 import Analytics from "./academic/Analytics";
-import { Notes, Flashcards } from "./academic/Knowledge";
+import AcademicNotes from "./academic/AcademicNotes";
+import { Flashcards } from "./academic/Knowledge";
 
 const field = "rounded-lg border border-line bg-panel px-3 py-2 text-sm text-white outline-none focus:border-accent";
 const kindLabel: Record<string, string> = { homework: "Compito", exam: "Verifica", study: "Studio", review: "Ripasso", oral: "Interrogazione", project: "Progetto", research: "Ricerca", submission: "Consegna", other: "Altro" };
-type Section = "overview" | "myday" | "timeline" | "matrix" | "timetable" | "agenda" | "activities" | "exams" | "courses" | "grades" | "study" | "analytics" | "notes" | "flashcards";
+type Section = "overview" | "myday" | "timeline" | "matrix" | "timetable" | "agenda" | "activities" | "exams" | "courses" | "grades" | "study" | "analytics" | "notes" | "summaries" | "flashcards";
 
 export default function Academic() {
   const [courses, setCourses] = useState<Course[]>([]);
@@ -31,7 +32,7 @@ export default function Academic() {
   const [error, setError] = useState("");
   const [params, setParams] = useSearchParams();
   const selected = params.get("sezione");
-  const sections: Section[] = ["overview", "myday", "timeline", "matrix", "timetable", "agenda", "activities", "exams", "courses", "grades", "study", "analytics", "notes", "flashcards"];
+  const sections: Section[] = ["overview", "myday", "timeline", "matrix", "timetable", "agenda", "activities", "exams", "courses", "grades", "study", "analytics", "notes", "summaries", "flashcards"];
   const section = sections.find(item => item === selected) ?? "overview";
   const setSection = (next: Section) => setParams({ sezione: next });
   const [query, setQuery] = useState("");
@@ -61,7 +62,7 @@ export default function Academic() {
     { id: "scuola", label: "Scuola", icon: GraduationCap, items: [
       { id: "timetable", label: "Orario" }, { id: "courses", label: "Corsi" }, { id: "grades", label: "Voti" }, { id: "exams", label: "Verifiche" }] },
     { id: "sapere", label: "Sapere", icon: BookOpen, items: [
-      { id: "notes", label: "Appunti" }, { id: "flashcards", label: "Flashcard" }, { id: "analytics", label: "Statistiche" }] },
+      { id: "notes", label: "Appunti" }, { id: "summaries", label: "Riassunti" }, { id: "flashcards", label: "Flashcard" }, { id: "analytics", label: "Statistiche" }] },
   ];
   const currentGroup = groups.find(g => g.items.some(i => i.id === section)) ?? groups[0];
   const changeQuadrant = (task: StudyTask, quadrant: number) => void run(() => academic.updateTask(task.id, { title: task.title, kind: task.kind, due_date: task.due_date, course_id: task.course_id, description: task.description, priority: task.priority, status: task.status, estimated_minutes: task.estimated_minutes, notes: task.notes, important: quadrant === 1 || quadrant === 2, urgent: quadrant === 1 || quadrant === 3 }));
@@ -89,7 +90,7 @@ export default function Academic() {
     {section === "study" && <StudyTracker courses={courses} />}
     {section === "exams" && <Exams courses={courses} />}
     {section === "analytics" && <Analytics courses={courses} />}
-    {section === "notes" && <Notes courses={courses} />}
+    {(section === "notes" || section === "summaries") && <AcademicNotes key={section} courses={courses} summaries={section==="summaries"}/>}
     {section === "flashcards" && <Flashcards courses={courses} />}
     {section === "myday" && <section className="space-y-4"><header className="rounded-2xl border border-line bg-panel p-5"><p className="text-xs uppercase tracking-wider text-accent">Oggi</p><h2 className="mt-1 text-2xl font-semibold">{new Date().toLocaleDateString("it-IT",{weekday:"long",day:"numeric",month:"long"})}</h2><p className="mt-2 text-sm text-mute">{tasks.filter(t=>!t.done&&t.due_date===today).reduce((n,t)=>n+t.estimated_minutes,0)} minuti stimati · {tasks.filter(t=>!t.done&&t.due_date===today).length} attività in scadenza</p></header>{["in_progress","todo","done"].map(status=>{const items=tasks.filter(t=>t.status===status&&(t.due_date===today||(status==="in_progress"&&!t.due_date)));return <div key={status} className="rounded-xl border border-line bg-panel p-4"><h3 className="mb-2 font-medium">{{in_progress:"In corso",todo:"Da completare",done:"Completate"}[status]}</h3>{items.length===0?<p className="text-sm text-mute">Nessuna attività</p>:items.map(t=><div key={t.id} className="flex items-center gap-3 border-t border-line py-3"><button onClick={()=>void run(()=>academic.toggleTask(t.id))} aria-label="Completa" className="text-accent"><Check size={16}/></button><div className="flex-1"><p className="text-sm">{t.title}</p><p className="text-xs text-mute">{t.course_name} · {t.estimated_minutes} min · Priorità {t.priority}</p></div></div>)}</div>})}</section>}
     {section === "agenda" && <section className="mt-5 rounded-2xl border border-line bg-panel p-5"><h2 className="mb-3 font-semibold">Sottoattività</h2>{tasks.length===0?<p className="text-sm text-mute">Crea un’attività per suddividerla in passi.</p>:<div className="divide-y divide-line">{tasks.map(task=><div key={task.id} className="py-2"><p className="text-sm font-medium">{task.title}</p><Subtasks taskId={task.id} total={task.subtasks_total} done={task.subtasks_done} onChange={()=>void refresh()}/></div>)}</div>}</section>}

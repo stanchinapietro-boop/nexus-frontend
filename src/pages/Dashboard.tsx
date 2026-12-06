@@ -28,7 +28,7 @@ const commandViews: Record<string, Record<string, WidgetId[] | undefined>> = {
   Oggi: { Panoramica: undefined, Priorità: ["focus","tasks","deadlines","insights"], Agenda: ["timeline","upcoming","school","habits","clock"] },
   Settimana: { Scuola: ["school","exams","deadlines","insights","focus"], Progetti: ["projects","goals","history"] },
   Moduli: { Recenti: ["history","notes","chart","capture"], Collegati: ["modules","projects","upcoming","balance","income","spending","health"] },
-  Insight: { AI: ["ai"], Andamento: ["chart","insights","habits","goals"] },
+  Insight: { AI: ["ai"], Suggerimenti: ["focus","deadlines"], Andamento: ["chart","insights","habits","goals"] },
 };
 
 function CommandStat({label,value,total,to,action}:{label:string;value:number|null;total:number;to:string;action:string}) {
@@ -120,6 +120,18 @@ export default function Dashboard({workspaceView=false}:{workspaceView?:boolean}
     ...(rows?.entries ?? []).filter(e => e.source === "exams" && !e.completed && e.date >= today).map(e => ({ key: e.key, title: e.title, to: "/academic?sezione=exams", source: e.type })),
   ];
   const overdue = openTasks.filter(t => t.due_date && t.due_date < today).length;
+  const review = openTasks.filter(task=>task.due_date && task.due_date<=today)
+    .sort((a,b)=>a.due_date!.localeCompare(b.due_date!)||a.id-b.id).slice(0,3);
+  const nextExam=next.find(entry=>entry.source==="exams" && !entry.completed);
+  const suggestions=<section className={panel} aria-label="Suggerimenti dalle scadenze">
+    <h2 className="font-semibold">Suggerimenti</h2>
+    {!rows?unavailable(Boolean(school)):<>
+      {review.map(task=><p key={task.id} className="border-b border-line py-2"><Link className={action} to="/academic?sezione=agenda">{task.title}</Link>
+        <small className="block text-mute">{task.due_date===today?"Da chiudere oggi":"Da ripianificare"} · {task.due_date}</small></p>)}
+      {nextExam && <p className="py-2"><Link className={action} to="/academic?sezione=exams">{nextExam.title}</Link><small className="block text-mute">Prepara la verifica del {nextExam.date}</small></p>}
+      {!review.length && !nextExam && <p className="text-sm text-mute">Nessuna attività aperta in scadenza oggi o in ritardo, né verifiche da preparare nei prossimi sette giorni.</p>}
+    </>}
+  </section>;
   const dueToday = (rows?.tasks ?? []).filter(t => t.due_date === today && t.status !== "cancelled");
   const schoolWidget = <section className={panel}>
     <header className="mb-3 flex flex-wrap items-baseline justify-between gap-2"><h2 className="font-semibold">Scuola nei prossimi 7 giorni</h2><Link className={action} to="/calendar">Apri calendario</Link></header>
@@ -157,7 +169,7 @@ export default function Dashboard({workspaceView=false}:{workspaceView?:boolean}
         onClick={()=>setWorkspacePanel(open=>open===id?null:id)}>{label}</button>)}</>:<div className="flex flex-wrap gap-2" role="group" aria-label="Filtra widget">
       {Object.keys(commandViews[view]).map(name=><button key={name} className="command-filter" aria-pressed={filter===name} onClick={()=>setFilter(name)}>{name}</button>)}</div>}
       summary={workspaceView?(workspacePanel && <section className={panel} aria-label={workspacePanel==="presets"?"Layout della dashboard":"Workspace e profili"}>
-        <WorkspaceSettings panel={workspacePanel} key={prefs.activeProfile+workspacePanel}/>{workspacePanel==="workspace" && <InterfaceProfiles/>}</section>):view==="Oggi" && filter==="Panoramica" && <div className="command-stats">
+        <WorkspaceSettings panel={workspacePanel} key={prefs.activeProfile+workspacePanel}/>{workspacePanel==="workspace" && <InterfaceProfiles/>}</section>):view==="Insight" && filter==="Suggerimenti"?suggestions:view==="Oggi" && filter==="Panoramica" && <div className="command-stats">
         <CommandStat label="Attività scolastiche aperte" value={rows?openTasks.length:null} total={rows?.tasks.filter(t=>t.status!=="cancelled").length??0} to="/academic?sezione=agenda" action="Apri attività"/>
         <CommandStat label="Scadenze future" value={future??null} total={rows?.entries.filter(e=>!e.completed).length??0} to="/calendar" action="Apri calendario"/>
         <CommandStat label="In ritardo" value={rows?overdue:null} total={openTasks.length} to="/academic?sezione=agenda" action="Da recuperare"/>
