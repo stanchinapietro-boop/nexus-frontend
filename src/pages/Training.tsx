@@ -7,6 +7,7 @@ import { lifeApi, type LifeWorkout } from "../lifeResources";
 import { btn, field, moveDay, panel } from "../planner";
 import { displayDay, usePrefs } from "../prefs";
 import VolleyMetrics from "./VolleyMetrics";
+import VolleyActions from "./VolleyActions";
 import VolleyAnalysis from "./VolleyAnalysis";
 import VolleyCourt from "./VolleyCourt";
 import {ModuleCard,ModuleCards} from "../ModuleCards";
@@ -35,14 +36,16 @@ export default function Training({ volley }: { volley: boolean }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [metricsAvailable, setMetricsAvailable] = useState(false);
+  const [actionsAvailable, setActionsAvailable] = useState(false);
+  const [actionRevision, refreshActions] = useState(0);
   const [analysisRevision,refreshAnalysis]=useState(0);
   const [metricsWorkout, setMetricsWorkout] = useState<number | null>(null);
   useEffect(() => {
     if (!volley) return;
     const controller = new AbortController();
-    req<{metrics: boolean}>("/life/volley/capabilities", { signal: controller.signal })
-      .then(result => setMetricsAvailable(result.metrics))
-      .catch(() => setMetricsAvailable(false));
+    req<{metrics: boolean; actions?: boolean}>("/life/volley/capabilities", { signal: controller.signal })
+      .then(result => { setMetricsAvailable(result.metrics); setActionsAvailable(result.actions === true); })
+      .catch(() => { if (!controller.signal.aborted) { setMetricsAvailable(false); setActionsAvailable(false); } });
     return () => controller.abort();
   }, [volley]);
   useEffect(() => {
@@ -139,7 +142,8 @@ export default function Training({ volley }: { volley: boolean }) {
         })}>{row.completed ? "Completato" : "Segna completato"}</button>
         {volley && metricsAvailable && <button className={btn} aria-expanded={metricsWorkout === row.id}
           onClick={() => setMetricsWorkout(current => current === row.id ? null : row.id)}>Metriche tecniche</button>}
-        {volley && metricsAvailable && metricsWorkout === row.id && <VolleyMetrics workoutId={row.id} onSaved={()=>refreshAnalysis(n=>n+1)}/>}
+        {volley && metricsAvailable && metricsWorkout === row.id && <><VolleyMetrics workoutId={row.id} actionRevision={actionRevision} onSaved={()=>refreshAnalysis(n=>n+1)}/>
+          {actionsAvailable && <VolleyActions workoutId={row.id} onSaved={()=>{refreshActions(n=>n+1);refreshAnalysis(n=>n+1);}}/>}</>}
       </article>)}
     </section></ModuleCard></ModuleCards>
   </div>;

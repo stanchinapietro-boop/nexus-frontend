@@ -1,11 +1,12 @@
-import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 
 const BASE = import.meta.env.PROD ? "/api" : (import.meta.env.VITE_API_BASE ?? "/api");
 type Status = { setup_required: boolean; setup_available: boolean; authenticated: boolean };
 
-async function call<T>(path: string, body?: unknown): Promise<T> {
+async function call<T>(path: string, body?: unknown, signal?:AbortSignal): Promise<T> {
   const res = await fetch(`${BASE}/auth${path}`, {
     method: body === undefined ? "GET" : "POST",
+    cache:"no-store",signal,
     headers: { "Content-Type": "application/json" },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
@@ -82,14 +83,21 @@ function Setup({ available, onDone }: { available: boolean; onDone: () => void }
 export function AuthGate({ children }: { children: ReactNode }) {
   const [st, setSt] = useState<Status | null>(null);
   const [error, setError] = useState("");
+  const pending=useRef<AbortController|null>(null);
   const refresh = useCallback(() => {
-    call<Status>("/status").then((s) => { setSt(s); setError(""); }).catch((e: Error) => setError(e.message));
+    pending.current?.abort();
+    const controller=new AbortController();
+    pending.current=controller;
+    call<Status>("/status",undefined,controller.signal).then(status=>{
+      if(!controller.signal.aborted){setSt(status);setError("");}
+    }).catch((reason:Error)=>{if(!controller.signal.aborted)setError(reason.message);})
+      .finally(()=>{if(pending.current===controller)pending.current=null;});
   }, []);
   useEffect(() => {
     refresh();
-    const onUnauthorized = () => setSt((s) => (s ? { ...s, authenticated: false } : s));
+    const onUnauthorized = () => {if(!pending.current)refresh();};
     window.addEventListener("nexus:unauthorized", onUnauthorized);
-    return () => window.removeEventListener("nexus:unauthorized", onUnauthorized);
+    return () => {window.removeEventListener("nexus:unauthorized", onUnauthorized);pending.current?.abort();};
   }, [refresh]);
 
   if (!st)

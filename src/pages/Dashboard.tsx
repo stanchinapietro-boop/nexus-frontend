@@ -8,12 +8,15 @@ import { events, projects, projectStates, type LifeEvent, type Project } from ".
 import DashboardLayout from "../DashboardLayout";
 import StatRing from "../StatRing";
 import DashboardChart from "./DashboardChart";
+import {catalogWidgets,isOpen} from "./CatalogWidgets";
+import {recordKinds,type recordNames} from "../pageLayouts";
+import {useGridSlot} from "../gridSlots";
 import AssistantWidget from "../AssistantWidget";
 import WorkspaceSettings from "../WorkspaceSettings";
 import InterfaceProfiles from "../InterfaceProfiles";
 import TrainingWeekWidget from "../TrainingWeek";
 import LifeWidget from "./LifeWidget";
-import { widgetRows } from "../widgetOptions";
+import { widgetRows, type WidgetOptions } from "../widgetOptions";
 import InboxForm from "../InboxForm";
 import { inboxApi } from "../inboxApi";
 import { displayDay, type WidgetId, getClockOptions, getDateOptions, getZoneOptions, usePrefs } from "../prefs";
@@ -40,6 +43,9 @@ function CommandStat({label,value,total,to,action}:{label:string;value:number|nu
 }
 
 type Data<T> = { value: T } | { error: true } | null;
+
+const recordWidgets=Object.fromEntries(recordKinds.map(kind=>[kind,(options:WidgetOptions)=><LifeWidget kind={kind} options={options}/>])) as
+  Record<keyof typeof recordNames,(options:WidgetOptions)=>JSX.Element>;
 
 function CaptureCard() {
   const [saved,setSaved] = useState<number|null>(null);
@@ -71,6 +77,7 @@ function WeeklyProgress({ tasks, day }: { tasks: StudyTask[]; day: string }) {
 
 export default function Dashboard({workspaceView=false}:{workspaceView?:boolean}) {
   const prefs = usePrefs();
+  const slot = useGridSlot(workspaceView);
   const [now, setNow] = useState(() => new Date());
   const today = displayDay(now, prefs);
   const month = today.slice(0, 7);
@@ -113,7 +120,7 @@ export default function Dashboard({workspaceView=false}:{workspaceView?:boolean}
   const retry = <button className={action} onClick={() => setAttempt(n => n + 1)}>Riprova</button>;
   const unavailable = (failed: boolean) => failed ? <p role="alert" className="text-sm">Dati non disponibili. {retry}</p> : <p role="status">Caricamento…</p>;
   const hour = Number(new Intl.DateTimeFormat("en-GB", { ...getZoneOptions(prefs), hour: "2-digit", hourCycle: "h23" }).format(now));
-  const openTasks = (rows?.tasks ?? []).filter(t => !t.done && t.status !== "done" && t.status !== "cancelled");
+  const openTasks = (rows?.tasks ?? []).filter(isOpen);
   const focus: FocusOption[] = [
     ...(tick.data?.tasks ?? []).map(t => ({ key: "tt-" + t.project_id + "-" + t.id, title: t.title, to: "/tasks", source: "TickTick" })),
     ...openTasks.map(t => ({ key: "school-" + t.id, title: t.title, to: "/academic?sezione=agenda", source: t.course_name || "Academic" })),
@@ -169,7 +176,7 @@ export default function Dashboard({workspaceView=false}:{workspaceView?:boolean}
         onClick={()=>setWorkspacePanel(open=>open===id?null:id)}>{label}</button>)}</>:<div className="flex flex-wrap gap-2" role="group" aria-label="Filtra widget">
       {Object.keys(commandViews[view]).map(name=><button key={name} className="command-filter" aria-pressed={filter===name} onClick={()=>setFilter(name)}>{name}</button>)}</div>}
       summary={workspaceView?(workspacePanel && <section className={panel} aria-label={workspacePanel==="presets"?"Layout della dashboard":"Workspace e profili"}>
-        <WorkspaceSettings panel={workspacePanel} key={prefs.activeProfile+workspacePanel}/>{workspacePanel==="workspace" && <InterfaceProfiles/>}</section>):view==="Insight" && filter==="Suggerimenti"?suggestions:view==="Oggi" && filter==="Panoramica" && <div className="command-stats">
+        <WorkspaceSettings panel={workspacePanel} slot={slot} key={prefs.activeProfile+workspacePanel+slot}/>{workspacePanel==="workspace" && <InterfaceProfiles/>}</section>):view==="Insight" && filter==="Suggerimenti"?suggestions:view==="Oggi" && filter==="Panoramica" && <div className="command-stats">
         <CommandStat label="Attività scolastiche aperte" value={rows?openTasks.length:null} total={rows?.tasks.filter(t=>t.status!=="cancelled").length??0} to="/academic?sezione=agenda" action="Apri attività"/>
         <CommandStat label="Scadenze future" value={future??null} total={rows?.entries.filter(e=>!e.completed).length??0} to="/calendar" action="Apri calendario"/>
         <CommandStat label="In ritardo" value={rows?overdue:null} total={openTasks.length} to="/academic?sezione=agenda" action="Da recuperare"/>
@@ -185,11 +192,11 @@ export default function Dashboard({workspaceView=false}:{workspaceView?:boolean}
           .map(e=><li key={e.key}><Link to="/academic?sezione=exams">{e.date} · {e.title}</Link></li>)}</ul>:<p>Nessun esame in programma.</p>}</section>,
       deadlines:<section className={panel}><h2 className="font-semibold">Attività in scadenza</h2>{!rows?unavailable(Boolean(school)):
         next.some(e=>e.source==="agenda")?<ul>{next.filter(e=>e.source==="agenda").slice(0,5).map(e=><li key={e.key}><Link to="/academic?sezione=agenda">{e.date} · {e.title}</Link></li>)}</ul>:<p>Nessuna attività nei prossimi sette giorni.</p>}</section>,
-      goals:<LifeWidget kind="goals"/>,habits:<LifeWidget kind="habits"/>,health:<LifeWidget kind="health"/>,
+      goals:options=><LifeWidget kind="goals" options={options}/>,habits:options=><LifeWidget kind="habits" options={options}/>,health:options=><LifeWidget kind="health" options={options}/>,
       training:<TrainingWeekWidget volley={false}/>,volley:<TrainingWeekWidget volley/>,
-      courses:options=><LifeWidget kind="courses" options={options}/>,grades:options=><LifeWidget kind="grades" options={options}/>,
-      study:options=><LifeWidget kind="study" options={options}/>,savings:options=><LifeWidget kind="savings" options={options}/>,
-      notices:options=><LifeWidget kind="notices" options={options}/>,
+      ...recordWidgets,
+      ...catalogWidgets({today,tasks:rows?.tasks??null,entries:rows?.entries??null,events:personalEvents,projects:portfolio,finance:balance,
+        missing:source=>unavailable(Boolean({school,events:eventRows,projects:projectRows,finance}[source]))}),
       expenses:<section className={panel}><h2 className="font-semibold">Uscite del mese</h2>{balance?<p>{month} · {eur(balance.expense_cents)}</p>:unavailable(Boolean(finance))}</section>,
       countdown:<section className={panel}><h2 className="font-semibold">Conto alla rovescia</h2>{!upcoming?unavailable(Boolean(eventRows)):
         nextEvent?<p><Link className={action} to={"/calendar?evento="+nextEvent.id}>{nextEvent.title}</Link> · tra {Math.ceil((Date.parse(nextEvent.starts_at)-now.getTime())/60000)} min</p>:<p>Nessun evento futuro.</p>}</section>,

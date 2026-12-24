@@ -4,9 +4,11 @@ import {addWidget, duplicateWidget, type DashboardLayout} from "./dashboardWidge
 import {allWidgets,widgetFormats,type WidgetFormat} from "./prefs";
 import {type WidgetOptions} from "./widgetOptions";
 import {recordKinds} from "./pageLayouts";
+import {financeLabels} from "./pages/DashboardChart";
 import { ResizableWidget } from "./ResizableWidget";
 import { parseFreeSize, type FreeSize } from "./widgetSizing";
-import { defaultWide, defaultWidgets, starterWidgets, prefsSaved, setPrefs, usePrefs, widgetLimit, widgetNames, widgetType, type WidgetId, type WidgetInstance } from "./prefs";
+import {followComputer,gridPatch,hasPhoneLayout,readGrid,useGridSlot,type GridSlot} from "./gridSlots";
+import { defaultWide, defaultWidgets, prototypeGrid, starterWidgets, prefsSaved, setPrefs, usePrefs, widgetLimit, widgetNames, widgetType, type WidgetId, type WidgetInstance } from "./prefs";
 
 const control = "inline-flex min-h-10 items-center justify-center rounded-lg border border-line px-3 text-sm hover:bg-raised disabled:opacity-40";
 const catalog: Record<WidgetId, [string, string]> = {
@@ -34,13 +36,35 @@ const catalog: Record<WidgetId, [string, string]> = {
   study:["Academic","Durata e data delle sessioni di studio."],savings:["Finanza","Importi accantonati rispetto agli obiettivi."],
   notices:["Sistema","Le ultime 50 notifiche del centro NEXUS, filtrabili per titolo."],
   expenses:["Finanza","Totale delle uscite registrate nel mese del workspace."],countdown:["Tempo","Tempo mancante al prossimo evento del calendario."],
+  averages:["Academic","Media ponderata dei voti per ciascuna materia."],lessons:["Academic","Lezioni dell’orario settimanale con aula."],
+  budgets:["Finanza","Spesa del mese rispetto al limite di ogni categoria."],recurring:["Finanza","Entrate e uscite ricorrenti attive in ordine di data."],
+  inbox:["Personale","Voci della Inbox ancora da elaborare."],
+  nextvolley:["Sport","Sessioni di pallavolo in programma."],recentvolley:["Sport","Ultime sessioni di pallavolo completate."],
+  volleyskills:["Sport","Percentuale di riuscite per fondamentale negli ultimi 30 giorni."],
+  runs:["Sistema","Esito degli ultimi promemoria automatici."],
+  accounts:["Finanza","Saldo attuale di ciascun conto."],cashflow:["Finanza","Saldo, entrate o uscite giornaliere fino a un anno."],
+  written:["Academic","Verifiche scritte ancora da sostenere."],oral:["Academic","Interrogazioni ancora da sostenere."],
+  homework:["Academic","Compiti aperti in ordine di scadenza."],
+  pending:["Produttività","Attività scolastiche aperte, filtrabili per urgenza, importanza o priorità."],
+  overdue:["Produttività","Attività aperte con scadenza trascorsa."],completed:["Produttività","Attività scolastiche completate."],
+  matrix:["Produttività","Attività aperte divise per importanza e urgenza."],score:["Produttività","Quota di attività scolastiche completate."],
+  milestones:["Progetti","Traguardi indicati nei progetti in corso."],projectdates:["Progetti","Progetti in corso in ordine di scadenza."],
+  progress:["Progetti","Percentuale di avanzamento dei progetti in corso."],
+  quick:["Personale","Collegamenti alle azioni scelte per il workspace."],calendar:["Calendario","Mese corrente con eventi e scadenze."],
 };
 
+const listWidgets:WidgetId[]=["notes","projects","upcoming",...recordKinds,"goals","habits","health","accounts","written","oral",
+  "homework","pending","overdue","completed","milestones","projectdates","progress"];
 type Layout = DashboardLayout;
 type GridProps = {layout:Layout; move?:(id:WidgetInstance,target:WidgetInstance)=>void; resize?:(id:WidgetInstance,size:FreeSize)=>void};
-export function DashboardControls({ available = allWidgets, grid }: { available?: WidgetId[]; grid?:(props:GridProps)=>ReactNode }) {
+export function DashboardControls({ available = allWidgets, grid, slot:requested }: { available?: WidgetId[]; grid?:(props:GridProps)=>ReactNode; slot?:GridSlot }) {
   const prefs = usePrefs();
-  const saved = { dashboardOrder: prefs.dashboardOrder, dashboardHidden: prefs.dashboardHidden, dashboardWide: prefs.dashboardWide, dashboardSizes:prefs.dashboardSizes, widgetSettings:prefs.widgetSettings };
+  // Keep the edited layout when a phone rotates across the breakpoint.
+  const current = useGridSlot(false);
+  const [opened] = useState(requested ?? current);
+  const slot = requested ?? opened;
+  const phone = slot==="mobile" || slot==="commandMobile";
+  const saved:Layout = readGrid(prefs,slot);
 
   const [draft, setDraft] = useState<Layout | null>(null);
   const [past,setPast] = useState<Layout[]>([]);
@@ -104,7 +128,8 @@ export function DashboardControls({ available = allWidgets, grid }: { available?
       </li>;
       })}</ul>
     </details>
-    <p className="text-sm text-mute">Scegli visibilità, ordine e formato. Su telefono i widget occupano una colonna.</p>
+    <p className="text-sm text-mute">{phone ? "Stai modificando il layout per telefono. Quello del computer resta invariato." : "Scegli visibilità, ordine e formato. Il telefono segue questo layout finché non lo personalizzi da lì."}</p>
+    {hasPhoneLayout(prefs,slot) && !draft && <button className={control} onClick={()=>setPrefs(followComputer(prefs,slot))}>Usa il layout del computer</button>}
     <ul className="divide-y divide-line">{order.map((id, index) => {
       const visible = !layout.dashboardHidden.includes(id);
       const wide = layout.dashboardWide.includes(id);
@@ -132,26 +157,41 @@ export function DashboardControls({ available = allWidgets, grid }: { available?
           <details className="w-full"><summary className="cursor-pointer text-sm text-accent">Configura {name}</summary>
           <div className="my-2 grid gap-2 sm:grid-cols-2">
             <label>Titolo personalizzato<input className={control+" block w-full bg-ink"} maxLength={80} value={options.title??""} onChange={e=>configure({title:e.target.value})}/></label>
+            <label>Sottotitolo<input className={control+" block w-full bg-ink"} maxLength={100} value={options.subtitle??""} onChange={e=>configure({subtitle:e.target.value})}/></label>
             <label>Colore scheda<input type="color" className="block" value={options.color??prefs.accent} onChange={e=>configure({color:e.target.value})}/></label>
+            {type==="pending" && <label>Attività mostrate<select className={control+" block bg-ink"} value={options.taskFilter??"all"}
+              onChange={e=>configure({taskFilter:e.target.value as WidgetOptions["taskFilter"]})}>
+              <option value="all">Tutte</option><option value="urgent">Urgenti</option><option value="important">Importanti</option>
+              <option value="today">In scadenza oggi</option><option value="high">Priorità alta</option></select></label>}
+            {type==="cashflow" && <>
+              <label>Valore del grafico<select className={control+" block bg-ink"} value={options.financeMetric??"balance_cents"}
+                onChange={e=>configure({financeMetric:e.target.value as WidgetOptions["financeMetric"]})}>
+                {Object.entries(financeLabels).map(([id,label])=><option key={id} value={id}>{label}</option>)}</select></label>
+              <label>Periodo finanziario<select className={control+" block bg-ink"} value={options.financeDays??30}
+                onChange={e=>configure({financeDays:Number(e.target.value) as WidgetOptions["financeDays"]})}>
+                {[7,30,90,365].map(n=><option key={n} value={n}>{n} giorni</option>)}</select></label>
+            </>}
             {type==="chart" && <>
               <label>Fonte del grafico<select className={control+" block bg-ink"} value={options.dataSource??"notes"}
                 onChange={e=>configure({dataSource:e.target.value as WidgetOptions["dataSource"]})}>
                 <option value="notes">Note create</option><option value="events">Eventi in calendario</option><option value="projects">Ultima modifica dei progetti</option></select></label>
-              <label>Tipo di grafico<select className={control+" block bg-ink"} value={options.chartStyle??"bars"}
+            </>}
+            {(type==="chart" || type==="cashflow") && <>
+              <label>Tipo di grafico<select className={control+" block bg-ink"} value={options.chartStyle??(type==="cashflow"?"line":"bars")}
                 onChange={e=>configure({chartStyle:e.target.value as WidgetOptions["chartStyle"]})}>
                 <option value="bars">Barre</option><option value="line">Linea</option><option value="table">Tabella</option></select></label>
-              <label>Giorni visualizzati<select className={control+" block bg-ink"} value={options.chartDays??7}
+              {type==="chart" && <label>Giorni visualizzati<select className={control+" block bg-ink"} value={options.chartDays??7}
                 onChange={e=>configure({chartDays:Number(e.target.value) as WidgetOptions["chartDays"]})}>
-                {[7,14,30].map(n=><option key={n}>{n}</option>)}</select></label>
+                {[7,14,30].map(n=><option key={n}>{n}</option>)}</select></label>}
               <label>Aggiornamento del grafico<select className={control+" block bg-ink"} value={options.refreshSeconds??0}
                 onChange={e=>configure({refreshSeconds:Number(e.target.value) as WidgetOptions["refreshSeconds"]})}>
                 <option value={0}>All’apertura e alla sincronizzazione</option>{[60,300,900].map(n=><option key={n} value={n}>Ogni {n/60} min</option>)}</select></label>
             </>}
-            {["notes","projects","upcoming",...recordKinds].includes(type) && <>
+            {listWidgets.includes(type) && <>
               <label>Filtra per titolo<input className={control+" block w-full bg-ink"} maxLength={100} value={options.query??""} onChange={e=>configure({query:e.target.value})}/></label>
               <label>Ordina elementi<select className={control+" block bg-ink"} value={options.order??"source"} onChange={e=>configure({order:e.target.value as WidgetOptions["order"]})}>
                 <option value="source">Ordine del modulo</option><option value="title">Titolo A–Z</option><option value="reverse">Ordine inverso</option></select></label>
-              <label>Elementi visibili<input className={control+" block bg-ink"} type="number" min={1} max={50} value={options.limit??(type==="upcoming"?5:4)}
+              <label>Elementi visibili<input className={control+" block bg-ink"} type="number" min={1} max={50} value={options.limit??(type==="notes"||type==="projects"?4:type==="habits"?50:5)}
                 onChange={e=>{const n=e.target.valueAsNumber;if(Number.isInteger(n)&&n>=1&&n<=50)configure({limit:n});}}/></label>
             </>}
             <button className={control} onClick={()=>{const settings={...layout.widgetSettings};delete settings[id];edit({widgetSettings:settings});}}>Ripristina scheda</button>
@@ -159,11 +199,11 @@ export function DashboardControls({ available = allWidgets, grid }: { available?
         </details>
       </li>;
     })}</ul>
-    <button className={control} onClick={() => edit({ dashboardOrder: starterWidgets, dashboardHidden: [], dashboardWide: defaultWide, dashboardSizes:{},widgetSettings:{} })}>Ripristina layout</button>
+    <button className={control} onClick={() => edit(slot==="desktop"||slot==="mobile" ? prototypeGrid() : { dashboardOrder: starterWidgets, dashboardHidden: [], dashboardWide: defaultWide, dashboardSizes:{},widgetSettings:{} })}>Ripristina layout</button>
     {draft && <div className="flex flex-wrap gap-2">
       <button className={control} disabled={!past.length || conflict} onClick={undo}>Annulla ultimo passo</button>
       <button className={control} disabled={!future.length || conflict} onClick={redo}>Ripeti ultimo passo</button>
-      <button className={control} disabled={conflict || JSON.stringify(draft)===baseline} onClick={() => { setPrefs(draft); closeDraft(); }}>Applica layout</button>
+      <button className={control} disabled={conflict || JSON.stringify(draft)===baseline} onClick={() => { setPrefs(gridPatch(prefs,slot,draft)); closeDraft(); }}>Applica layout</button>
       <button className={control} onClick={closeDraft}>Annulla modifiche</button>
       {conflict && <p role="alert">Il layout salvato è cambiato. Annulla le modifiche per caricare la nuova versione.</p>}
     </div>}
@@ -180,7 +220,9 @@ export default function DashboardLayout({ widgets, selection, filters, summary,w
   summary?: ReactNode;
 }) {
   const prefs = usePrefs();
-  const [editing, setEditing] = useState(false);
+  const live = useGridSlot(workspaceView);
+  const [editedSlot, setEditedSlot] = useState<GridSlot | null>(null);
+  const editing = editedSlot !== null, slot = editedSlot ?? live;
   const available = allWidgets.filter(id => widgets[id] != null);
   const [dropTarget,setDropTarget]=useState<WidgetInstance|null>(null);
   function grid({layout,resize,move}:GridProps) {
@@ -202,8 +244,8 @@ export default function DashboardLayout({ widgets, selection, filters, summary,w
   }
   return <>
     <div className={workspaceView?"workspace-toolbar":"command-tools"}>{filters}<button className={control + " gap-2"} aria-expanded={editing}
-      aria-controls="dashboard-preferenze" onClick={() => setEditing(v => !v)}><SlidersHorizontal size={16} />{editing ? "Chiudi personalizzazione" : "Personalizza dashboard"}</button></div>
+      aria-controls="dashboard-preferenze" onClick={() => setEditedSlot(open => open ? null : live)}><SlidersHorizontal size={16} />{editing ? "Chiudi personalizzazione" : "Personalizza dashboard"}</button></div>
     {summary}
-    {editing ? <section id="dashboard-preferenze" aria-label="Personalizzazione dashboard"><DashboardControls key={prefs.activeProfile} available={available} grid={grid}/></section> : grid({layout:prefs})}
+    {editing ? <section id="dashboard-preferenze" aria-label="Personalizzazione dashboard"><DashboardControls key={prefs.activeProfile+slot} slot={slot} available={available} grid={grid}/></section> : grid({layout:readGrid(prefs,slot)})}
   </>;
 }

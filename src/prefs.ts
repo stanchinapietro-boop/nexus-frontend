@@ -28,6 +28,12 @@ export const widgetNames = {
   deadlines:"Attività in scadenza", health:"Ultimi allenamenti",
   training:"Settimana di allenamento",volley:"Settimana Volley",
   ...recordNames,expenses:"Uscite del mese",countdown:"Conto alla rovescia",
+  accounts:"Saldo per conto", cashflow:"Andamento finanziario",
+  written:"Prossime verifiche", oral:"Prossime interrogazioni", homework:"Compiti aperti",
+  pending:"Prossime attività", overdue:"Attività in ritardo", completed:"Attività completate",
+  matrix:"Matrice di Eisenhower", score:"Percentuale di completamento",
+  milestones:"Milestone dei progetti", projectdates:"Scadenze dei progetti", progress:"Avanzamento progetti",
+  quick:"Azioni rapide", calendar:"Calendario del mese",
 } as const;
 export type WidgetId = keyof typeof widgetNames;
 export type WidgetInstance = WidgetId | `${WidgetId}~${number}`;
@@ -42,7 +48,25 @@ export function widgetType(id: WidgetInstance): WidgetId {
   return id.split("~")[0] as WidgetId;
 }
 
-type FlatPrefs = {
+export type Grid = {
+  dashboardOrder: WidgetInstance[];
+  dashboardHidden: WidgetInstance[];
+  dashboardWide: WidgetInstance[];
+  dashboardSizes: WidgetFormats;
+  widgetSettings: WidgetSettings;
+};
+export type GridVariants = Partial<Record<"desktop" | "mobile" | "commandMobile", Grid>>;
+export const prototypeWidgets: WidgetId[] = ["clock","focus","balance","tasks","habits","chart","projects"];
+export function prototypeGrid(): Grid {
+  const hidden = defaultWidgets.filter(id=>!prototypeWidgets.includes(id));
+  return {dashboardOrder:[...prototypeWidgets,...hidden],dashboardHidden:hidden,dashboardWide:[],
+    dashboardSizes:{clock:"1x1",tasks:"2x2",habits:"2x2"},widgetSettings:{}};
+}
+export function baseGrid({dashboardOrder,dashboardHidden,dashboardWide,dashboardSizes,widgetSettings}:Grid):Grid {
+  return {dashboardOrder,dashboardHidden,dashboardWide,dashboardSizes,widgetSettings};
+}
+type FlatPrefs = Grid & {
+  grids: GridVariants;
   visual: Visual;
   pageLayouts: PageLayouts;
   cardLayouts: CardLayouts;
@@ -64,11 +88,7 @@ type FlatPrefs = {
   favoritePaths: string[];
   navOrder: string[];
   recentCommands: string[];
-  dashboardOrder: WidgetInstance[];
-  dashboardHidden: WidgetInstance[];
-  dashboardWide: WidgetInstance[];
-  dashboardSizes:WidgetFormats;
-  widgetSettings: WidgetSettings;
+
   density: "standard" | "compact" | "comfortable";
   timeZone: string;
   clock: "system" | "12" | "24";
@@ -77,7 +97,7 @@ type FlatPrefs = {
 const KEY = "nexus.prefs";
 export const defaultWide: WidgetId[] = ["history"];
 const defaults: FlatPrefs = {
-  visual: defaultVisual,
+  grids:{desktop:prototypeGrid()}, visual: defaultVisual,
   pageLayouts:{}, cardLayouts:{},reminderTemplates:[],
   navigation:{},quickActions:[],
   recentColors:[],
@@ -107,9 +127,7 @@ export function validZone(value: string) {
 function validTime(value: unknown): value is string {
   return typeof value === "string" && /^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(value);
 }
-function decodeFlat(value: unknown): FlatPrefs {
-  if (!value || typeof value !== "object" || Array.isArray(value)) return defaults;
-  const data = value as Record<string, unknown>;
+function decodeGrid(data:Record<string, unknown>):Grid {
   const requested = Array.isArray(data.dashboardOrder) ? widgetIds(data.dashboardOrder) : starterWidgets;
   const required=(id:WidgetInstance)=>defaultWidgets.includes(id as WidgetId);
   const extras=new Set(requested.filter(id=>!required(id)).slice(0,widgetLimit-defaultWidgets.length));
@@ -122,7 +140,25 @@ function decodeFlat(value: unknown): FlatPrefs {
       if(typeof size==="string" && (Object.prototype.hasOwnProperty.call(widgetFormats,size) || parseFreeSize(size))) sizes[id]=size as WidgetFormat | FreeSize;
     }
   }
+  return {dashboardOrder:order, dashboardSizes:sizes, widgetSettings:readWidgetSettings(data.widgetSettings,order),
+    dashboardHidden:widgetIds(data.dashboardHidden).filter(id=>order.includes(id)),
+    dashboardWide:Array.isArray(data.dashboardWide)?widgetIds(data.dashboardWide).filter(id=>order.includes(id)):defaultWide};
+}
+function decodeFlat(value: unknown): FlatPrefs {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return defaults;
+  const data = value as Record<string, unknown>;
+  const layout=decodeGrid(data);
+  // A pre-split workspace displayed its saved cards on both pages.
+  const grids:GridVariants={desktop:Array.isArray(data.dashboardOrder)?layout:prototypeGrid()};
+  if(data.grids && typeof data.grids==="object"){
+    for(const key of ["desktop","mobile","commandMobile"] as const){
+      const grid=(data.grids as Record<string,unknown>)[key];
+      if(grid && typeof grid==="object" && "dashboardOrder" in grid && Array.isArray(grid.dashboardOrder))
+        grids[key]=decodeGrid(grid as Record<string,unknown>);
+    }
+  }
   return {
+    ...layout, grids,
     visual: decodeVisual(data.visual),
     pageLayouts:decodePageLayouts(data.pageLayouts),cardLayouts:decodeCards(data.cardLayouts),
     reminderTemplates:readTemplates(data.reminderTemplates),
@@ -141,17 +177,13 @@ function decodeFlat(value: unknown): FlatPrefs {
     hiddenTabs: strings(data.hiddenTabs), hiddenWidgets: strings(data.hiddenWidgets),
     compactSidebar: data.compactSidebar === true, favoritePaths: strings(data.favoritePaths),
     navOrder: strings(data.navOrder), recentCommands: strings(data.recentCommands),
-    dashboardOrder: order,
-    dashboardSizes:sizes, widgetSettings:readWidgetSettings(data.widgetSettings,order),
-    dashboardHidden: widgetIds(data.dashboardHidden).filter(id => order.includes(id)),
-    dashboardWide: Array.isArray(data.dashboardWide) ? widgetIds(data.dashboardWide).filter(id => order.includes(id)) : defaultWide,
     density: data.density === "compact" || data.density==="comfortable" ? data.density : "standard",
     timeZone: typeof data.timeZone === "string" && data.timeZone && validZone(data.timeZone) ? data.timeZone : "",
     clock: data.clock === "12" || data.clock === "24" ? data.clock : "system",
     dateFormat: data.dateFormat === "numeric" ? "numeric" : "long",
   };
 }
-const profileKeys = ["visual", "theme", "accent", "colors", "compactSidebar", "favoritePaths", "navOrder", "hiddenTabs",
+const profileKeys = ["grids","visual", "theme", "accent", "colors", "compactSidebar", "favoritePaths", "navOrder", "hiddenTabs",
   "dashboardOrder", "dashboardHidden", "dashboardWide", "dashboardSizes", "widgetSettings", "pageLayouts", "cardLayouts", "navigation", "quickActions", "density"] as const;
 type Appearance = Pick<FlatPrefs, typeof profileKeys[number]>;
 export type Workspace = { id: string; name: string; appearance: Appearance };
@@ -226,6 +258,7 @@ export function setPrefs(update: Partial<Prefs>) {
   if (persisted) {
     try { base = readSaved(); } catch { /* Browser storage is unavailable. */ }
   }
+  if(!update.grids && Object.keys(baseGrid(base)).some(key=>key in update))update={...update,grids:base.grids};
   const next = decodePreferences({ ...base, ...update });
   try { localStorage.setItem(KEY, JSON.stringify(next)); persisted = true; }
   catch { persisted = false; }
@@ -233,7 +266,7 @@ export function setPrefs(update: Partial<Prefs>) {
   window.dispatchEvent(new CustomEvent("nexus:save-prefs",{detail:update}));
 }
 export function applyCloudPrefs(value:Partial<Prefs>){
- const next=decodePreferences({...defaults,...value});
+ const next=decodePreferences(value);
  try {
    const old=localStorage.getItem(KEY);
    if(old && !localStorage.getItem("nexus.prefs.before-cloud"))localStorage.setItem("nexus.prefs.before-cloud",old);

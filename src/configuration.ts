@@ -1,4 +1,4 @@
-import { appearance, decodePreferences, type Prefs } from "./prefs";
+import { baseGrid, appearance, decodePreferences, type Prefs } from "./prefs";
 import { defaultVisual, extraVisualDefaults } from "./visual";
 export const configurationLimit=512_000;
 
@@ -47,6 +47,7 @@ export function readConfiguration(input: string): Prefs {
         for(const [key,value] of Object.entries(extraVisualDefaults)) if(!(key in section.visual))section.visual[key]=value;
       }
       if(section && typeof section==="object" && !("widgetSettings" in section))section.widgetSettings={};
+      if(section && typeof section==="object" && !("grids" in section))section.grids={desktop:baseGrid(section)};
       if(section && typeof section==="object" && !("quickActions" in section))section.quickActions=[];
       if(section && typeof section==="object" && !("cardLayouts" in section))section.cardLayouts={};
     }

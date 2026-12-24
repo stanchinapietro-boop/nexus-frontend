@@ -1,13 +1,13 @@
 import {quickActions} from "./quickActions";
 import { newProfileId } from "./configuration";
 import { useState } from "react";
-import type {DashboardLayout} from "./dashboardWidgets";
-import { appearance, defaultAppearance, defaultWidgets, starterWidgets, setPrefs, usePrefs, widgetLimit, widgetNames, workspacePatch, type WidgetId, type Workspace } from "./prefs";
+import {gridPatch,readGrid,type GridSlot} from "./gridSlots";
+import { appearance, defaultAppearance, defaultWidgets, prototypeWidgets, starterWidgets, type Grid, setPrefs, usePrefs, widgetLimit, widgetNames, workspacePatch, type WidgetId, type Workspace } from "./prefs";
 
 const control = "min-h-11 rounded-lg border border-line bg-ink px-3 py-2";
 const presets: {name:string; widgets:WidgetId[]; wide:WidgetId[]}[] = [
   {name:"Minimal", widgets:["focus","capture","notes"], wide:["focus"]},
-  {name:"Dashboard del prototipo", widgets:["clock","focus","balance","tasks","habits","chart","projects"], wide:[]},
+  {name:"Dashboard del prototipo", widgets:prototypeWidgets, wide:[]},
   {name:"Command Center", widgets:starterWidgets, wide:["history"]},
   {name:"Produttività", widgets:["tasks","focus","upcoming","capture","history"], wide:["focus"]},
   {name:"AI Workspace", widgets:["ai","projects","notes","capture"], wide:["ai"]},
@@ -16,26 +16,25 @@ const presets: {name:string; widgets:WidgetId[]; wide:WidgetId[]}[] = [
   {name:"Ingegneria", widgets:["projects","notes","upcoming","tasks"], wide:["projects"]},
   {name:"Cinematico", widgets:["chart","upcoming","history"], wide:["chart","upcoming","history"]},
 ];
-export default function WorkspaceSettings({panel="all"}:{panel?:"all"|"presets"|"workspace"}) {
+export default function WorkspaceSettings({panel="all",slot="command"}:{panel?:"all"|"presets"|"workspace";slot?:GridSlot}) {
   const prefs = usePrefs();
   const [name, setName] = useState("");
   const [confirm, setConfirm] = useState(false);
   const [presetName,setPresetName] = useState(presets[0].name);
-  type PresetLayout=Pick<DashboardLayout,"dashboardOrder"|"dashboardHidden"|"dashboardWide"|"dashboardSizes">;
-  const [lastLayout,setLastLayout]=useState<{before:PresetLayout;after:string;workspace:string}|null>(null);
+  const [lastLayout,setLastLayout]=useState<{before:Grid;after:string;workspace:string;slot:GridSlot}|null>(null);
   const preset = presets.find(row=>row.name===presetName)!;
   const active = prefs.profiles.find(row => row.id === prefs.activeProfile)!;
   const label = name.trim();
   const full = prefs.profiles.length >= 24;
-  const currentLayout:PresetLayout={dashboardOrder:prefs.dashboardOrder,dashboardHidden:prefs.dashboardHidden,dashboardWide:prefs.dashboardWide,dashboardSizes:prefs.dashboardSizes};
-  const nextOrder=[...new Set([...preset.widgets,...prefs.dashboardOrder])];
+  const currentLayout=readGrid(prefs,slot);
+  const nextOrder=[...new Set([...preset.widgets,...currentLayout.dashboardOrder])];
   function applyPreset(){
-    const sizes={...prefs.dashboardSizes};
+    const sizes={...currentLayout.dashboardSizes};
     for(const id of preset.widgets)delete sizes[id];
     const hidden=nextOrder.filter(id=>!preset.widgets.some(widget=>widget===id));
-    const after:PresetLayout={dashboardOrder:nextOrder,dashboardHidden:hidden,dashboardWide:[...preset.wide,...prefs.dashboardWide.filter(id=>hidden.includes(id))],dashboardSizes:sizes};
-    setLastLayout({before:currentLayout,after:JSON.stringify(after),workspace:active.id});
-    setPrefs(after);
+    const after:Grid={dashboardOrder:nextOrder,dashboardHidden:hidden,dashboardWide:[...preset.wide,...currentLayout.dashboardWide.filter(id=>hidden.includes(id) && !preset.wide.some(wide=>wide===id))],dashboardSizes:sizes,widgetSettings:currentLayout.widgetSettings};
+    setLastLayout({before:currentLayout,after:JSON.stringify(after),workspace:active.id,slot});
+    setPrefs(gridPatch(prefs,slot,after));
   }
   function activate(next: Workspace, profiles = prefs.profiles) {
     setPrefs(workspacePatch(prefs,next,profiles));
@@ -79,12 +78,12 @@ export default function WorkspaceSettings({panel="all"}:{panel?:"all"|"presets"|
       <ul aria-label="Anteprima disposizione widget" className="my-3 grid grid-cols-2 gap-2">
         {preset.widgets.map(key=><li key={key} className={"rounded-lg border border-line bg-raised p-2 text-sm "+(preset.wide.includes(key)?"col-span-2":"")}>{widgetNames[key]}</li>)}</ul>
       <button className={control} disabled={nextOrder.length>widgetLimit} onClick={applyPreset}>Applica al workspace attivo</button>{" "}
-      {lastLayout?.workspace===active.id && lastLayout.after===JSON.stringify(currentLayout) && <button className={control}
-        onClick={()=>{setPrefs(lastLayout.before);setLastLayout(null);}}>Annulla applicazione preset</button>}{" "}
+      {lastLayout?.workspace===active.id && lastLayout.slot===slot && lastLayout.after===JSON.stringify(currentLayout) && <button className={control}
+        onClick={()=>{setPrefs(gridPatch(prefs,slot,lastLayout.before));setLastLayout(null);}}>Annulla applicazione preset</button>}{" "}
       <button className={control} disabled={full} onClick={()=>{
-        const next = {id:newProfileId(), name:label || preset.name, appearance:{...appearance(prefs),
-          dashboardOrder:[...preset.widgets,...defaultWidgets.filter(id=>!preset.widgets.includes(id))],
-          dashboardHidden:defaultWidgets.filter(id=>!preset.widgets.includes(id)), dashboardWide:[...preset.wide], dashboardSizes:{}}};
+        const grid:Grid={dashboardOrder:[...preset.widgets,...defaultWidgets.filter(id=>!preset.widgets.includes(id))],
+          dashboardHidden:defaultWidgets.filter(id=>!preset.widgets.includes(id)), dashboardWide:[...preset.wide], dashboardSizes:{}, widgetSettings:{}};
+        const next = {id:newProfileId(), name:label || preset.name, appearance:{...appearance(prefs),...grid,grids:{desktop:grid}}};
         activate(next,[...prefs.profiles,next]);
       }}>Crea workspace da preset</button>
       {full && <p className="text-sm text-mute">Limite di 24 workspace raggiunto.</p>}

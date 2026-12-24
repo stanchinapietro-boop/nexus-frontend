@@ -2,11 +2,12 @@ import { useEffect, useRef, useState } from "react";
 import { req } from "../api";
 import { btn, field } from "../planner";
 
-export const skills = { serve: "Battuta", receive: "Ricezione", attack: "Attacco", block: "Muro" };
-type Skill = keyof typeof skills;
-export type Total = { skill: Skill; attempts: number; successful: number };
+const seriesSkills = { serve: "Battuta", receive: "Ricezione", attack: "Attacco", block: "Muro" };
+export const skills = { ...seriesSkills, dig: "Difesa", set: "Alzata" };
+type Skill = keyof typeof seriesSkills;
+export type Total = { skill: keyof typeof skills; attempts: number; successful: number };
 
-export default function VolleyMetrics({ workoutId,onSaved }: { workoutId: number; onSaved:()=>void }) {
+export default function VolleyMetrics({ workoutId,onSaved,actionRevision }: { workoutId: number; onSaved:()=>void; actionRevision:number }) {
   const path = "/life/volley/" + workoutId + "/metrics";
   const [totals, setTotals] = useState<Total[] | null>(null);
   const [skill, setSkill] = useState<Skill>("serve");
@@ -19,11 +20,11 @@ export default function VolleyMetrics({ workoutId,onSaved }: { workoutId: number
   useEffect(() => {
     const controller = new AbortController();
     setError("");
-    req<Total[]>(path, { signal: controller.signal }).then(setTotals).catch(e => {
+    req<Total[]>(path, { signal: controller.signal }).then(data=>{if(!controller.signal.aborted)setTotals(data)}).catch(e => {
       if (!controller.signal.aborted) setError(e.message);
     });
     return () => controller.abort();
-  }, [path, reload]);
+  }, [path, reload, actionRevision]);
 
   async function save() {
     const values = { skill, attempts: Number(attempts), successful: Number(successful) };
@@ -51,7 +52,7 @@ export default function VolleyMetrics({ workoutId,onSaved }: { workoutId: number
     <form onSubmit={event => { event.preventDefault(); void save(); }}>
       <fieldset disabled={busy || totals === null} className="grid gap-2 sm:grid-cols-3">
         <label>Fondamentale<select className={field} value={skill} onChange={e => setSkill(e.target.value as Skill)}>
-          {Object.entries(skills).map(([key, name]) => <option key={key} value={key}>{name}</option>)}
+          {Object.entries(seriesSkills).map(([key, name]) => <option key={key} value={key}>{name}</option>)}
         </select></label>
         <label>Tentativi<input className={field} type="number" required min={1} max={10000} value={attempts} onChange={e => setAttempts(e.target.value)}/></label>
         <label>Riuscite<input className={field} type="number" required min={0} max={attempts || 10000} value={successful} onChange={e => setSuccessful(e.target.value)}/></label>

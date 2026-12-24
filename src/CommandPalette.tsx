@@ -1,9 +1,10 @@
 import {addWidget} from "./dashboardWidgets";
+import {gridPatch,readGrid,useGridSlot} from "./gridSlots";
 import {settingsSections} from "./settingsSections";
 import {quickActions} from "./quickActions";
 import { useEffect, useRef, useState } from "react";
 import { ArrowRight, Clock3, Search, X } from "lucide-react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { useRecordSearch } from "./useRecordSearch";
 import { NAV } from "./nav";
 import { allWidgets, widgetNames, setPrefs, usePrefs, workspacePatch, profilePatch, type Prefs } from "./prefs";
@@ -28,13 +29,16 @@ export default function CommandPalette({ onDismiss }: { onDismiss: () => void })
   const inputRef=useRef<HTMLInputElement>(null);
   const [selected, setSelected] = useState(0);
   const prefs=usePrefs();
+  const slot=useGridSlot(useLocation().pathname==="/dashboard");
+  const layout=readGrid(prefs,slot);
   const {recentCommands}=prefs;
   const navigate = useNavigate();
   const clean = query.trim();
   const { response, error } = useRecordSearch(category==="Tutti" || category==="Record" ? clean : "");
   const personalized:Command[]=[
     ...allWidgets.flatMap(id=>{
-      const patch=addWidget(prefs,id);
+      const added=addWidget(layout,id);
+      const patch=added && (slot==="command"?added:gridPatch(prefs,slot,{...layout,...added}));
       return patch?[{category:"Widget" as const,id:"widget-"+id,label:"Aggiungi alla dashboard "+widgetNames[id],patch}]:[];
     }),
     ...prefs.interfaceProfiles.filter(p=>prefs.profiles.some(w=>w.id===p.workspaceId)).map(p=>({category:"Profili" as const,id:"profile-"+p.id,label:"Attiva profilo "+p.name,patch:profilePatch(prefs,p)})),

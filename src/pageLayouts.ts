@@ -1,4 +1,10 @@
-export const recordNames={courses:"Materie",grades:"Voti recenti",study:"Sessioni di studio",savings:"Obiettivi di risparmio",notices:"Notifiche recenti"} as const;
+export const recordNames={
+  courses:"Materie", grades:"Voti recenti", study:"Sessioni di studio", savings:"Obiettivi di risparmio",
+  notices:"Notifiche recenti", averages:"Medie per materia", lessons:"Orario scolastico",
+  budgets:"Budget mensili", recurring:"Prossime ricorrenze", inbox:"Inbox da elaborare",
+  nextvolley:"Prossimi allenamenti Volley", recentvolley:"Ultime sessioni Volley",
+  volleyskills:"Fondamentali Volley", runs:"Automazioni recenti",
+} as const;
 export const recordKinds=Object.keys(recordNames) as (keyof typeof recordNames)[];
 export const sectionNames = {module:"Contenuto della pagina", history:"Attività recente", assistant:"Stato AI", goals:"Progresso obiettivi", habits:"Abitudini di oggi", health:"Ultimi allenamenti", training:"Settimana di allenamento",volley:"Settimana Volley",...recordNames} as const;
 export type SectionId=keyof typeof sectionNames;

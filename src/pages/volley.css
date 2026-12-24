@@ -1,0 +1,15 @@
+/* Tactical court. Shared base rules live in shell.css; animation follows the reference prototype. */
+.volley-court-panel h2 {display:flex;align-items:center;gap:6px;}
+.volley-court-panel .court-frame {fill:rgb(var(--nexus-raised));stroke:none;}
+.volley-court-panel .court-bounds {fill:rgb(var(--accent)/.06);stroke:rgb(var(--nexus-line));stroke-width:1.5;}
+.volley-court-panel .court-zone {stroke:rgb(var(--accent));stroke-dasharray:5 4;}
+.volley-court-panel .court-pass {stroke-width:2.2;stroke-linecap:round;stroke-dasharray:100;}
+.volley-court-panel .court-opponent {fill:rgb(var(--nexus-raised));stroke:rgb(var(--nexus-mute));opacity:.7;}
+.volley-court-panel .court-player circle {fill:rgb(var(--nexus-panel));stroke-width:2;}
+.volley-court-panel .court-role {font-size:9px;font-weight:400;fill:rgb(var(--nexus-mute));}
+.volley-court-panel .court-caption {font-size:9px;text-anchor:start;fill:rgb(var(--accent));}
+@media (prefers-reduced-motion:no-preference) {
+  :root:not([data-motion="off"]):not([data-motion="reduced"]) .court-player {transition:transform .7s ease;}
+  :root:not([data-motion="off"]):not([data-motion="reduced"]) .court-pass {animation:court-draw 1s ease-out .1s both;}
+}
+@keyframes court-draw {from {stroke-dashoffset:100;} to {stroke-dashoffset:0;}}

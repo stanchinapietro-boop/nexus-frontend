@@ -24,7 +24,7 @@ export function ResizableWidget({id,label,size,children,resize,options,drag,drop
     style={dimensions?{"--widget-span":dimensions.columns,"--widget-height":dimensions.height+"px"} as CSSProperties:undefined}>
     <div className="nexus-widget-content" style={options.color?{borderInlineStart:"3px solid "+options.color}:undefined}>
       {drag && <span draggable onDragStart={drag.start} onDragEnd={drag.end} title={"Sposta "+label} className="inline-flex cursor-grab items-center gap-1 text-xs text-mute"><GripVertical size={16}/>Sposta</span>}
-      {options.title && <h2 className="px-2 py-1 font-semibold">{options.title}</h2>}{children}</div>
+      {options.title && <h2 className="px-2 py-1 font-semibold">{options.title}</h2>}{options.subtitle && <p className="px-2 pb-1 text-sm text-mute">{options.subtitle}</p>}{children}</div>
     {resize && <button type="button" aria-label={"Ridimensiona "+label}
       title="Trascina oppure usa le frecce per regolare larghezza e altezza"
       className="nexus-resize absolute bottom-0 right-0 cursor-nwse-resize touch-none rounded-lg border border-line bg-panel p-2 text-accent"
