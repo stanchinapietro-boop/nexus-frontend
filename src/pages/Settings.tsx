@@ -8,7 +8,8 @@ import { createContext, useContext, useEffect, useRef, useState, type ReactNode 
 import {Settings2, Search} from "lucide-react";
 import {settingsSections, type SettingsSection} from "../settingsSections";
 import { Link, useSearchParams } from "react-router-dom";
-import { api, tt, type TTStatus } from "../api";
+import Integrations from "../Integrations";
+import { api } from "../api";
 import { logout } from "../auth";
 import { DashboardControls } from "../DashboardLayout";
 import { getClockOptions, getDateOptions, prefsSaved, setPrefs, usePrefs, validZone } from "../prefs";
@@ -24,7 +25,7 @@ const searchTerms: Record<string,string> = {
   "Editor dei temi":"palette colore hex importa esporta duplica tema",
   "Dashboard":"widget layout griglia libreria",
   "Configurazione personale":"esporta importa backup ripristina json",
-  "Integrazioni":"ticktick attività", "Notifiche":"badge silenzioso orario",
+  "Integrazioni":"ticktick attività collega applicazioni app gmail email posta google calendar outlook apple icloud yahoo todoist trello notion github rss calendario token", "Notifiche":"badge silenzioso orario",
   "Dati e connessione":"api note esportazione", "Sessione":"logout esci",
 };
 const SearchContext=createContext({query:"",section:""});
@@ -50,9 +51,7 @@ export default function SettingsPage() {
   const query=search.trim().toLocaleLowerCase("it");
   const [zone, setZone] = useState(prefs.timeZone);
   const [zoneError, setZoneError] = useState("");
-  const [connection, setConnection] = useState<TTStatus | null>(null);
   const [health, setHealth] = useState<"loading" | "ok" | "error">("loading");
-  const [tickError, setTickError] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [exportState, setExportState] = useState<"idle" | "busy" | "done" | "error">("idle");
   const [now, setNow] = useState(() => new Date());
@@ -65,10 +64,7 @@ export default function SettingsPage() {
   useEffect(() => {
     let active = true;
     setHealth("loading");
-    setTickError(false);
-    setConnection(null);
     api.health().then(() => { if (active) setHealth("ok"); }).catch(() => { if (active) setHealth("error"); });
-    tt.status().then(value => { if (active) setConnection(value); }).catch(() => { if (active) setTickError(true); });
     return () => { active = false; };
   }, [attempt]);
   async function exportNotes() {
@@ -149,8 +145,7 @@ export default function SettingsPage() {
     <Panel title="Dashboard"><DashboardControls key={prefs.activeProfile} /></Panel>
     <Panel title="Configurazione personale"><ConfigurationFiles/></Panel>
     <Panel title="Integrazioni">
-      <p>TickTick · {tickError ? "Stato non disponibile" : connection ? connection.connected ? "Collegato" : connection.configured ? "Da collegare" : "Da configurare" : "Verifica in corso…"}</p>
-      <Link className={button} to="/tasks">Apri TickTick in NEXUS</Link>
+      <Integrations/>
     </Panel>
     <Panel title="Notifiche">
       <label className="flex min-h-11 items-center gap-2"><input type="checkbox" checked={prefs.badges} onChange={e=>setPrefs({badges:e.target.checked})}/>Mostra il conteggio delle notifiche da leggere</label>

@@ -1,7 +1,7 @@
 import { addDays, fmtShort, PRIO, TaskRow, todayLocal, useTasks } from "./TodayTasks";
 import {usePrefs,setPrefs} from "../prefs";
 import { useState, type ReactNode } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { Check, CalendarDays, CalendarRange, Flag, Inbox, LayoutGrid, Plus, RefreshCw, Sunrise, X } from "lucide-react";
 import { tt, type TTStatus, type TTTask, type TTTasks } from "../api";
 
@@ -13,7 +13,8 @@ function Connect({ status }: { status: TTStatus | null }) {
     return (
       <div className={card}>
         <h2 className="font-medium">Configura TickTick</h2>
-        <p className="mt-1 text-sm text-mute">Crea il file <code>apps\api\.env</code> (parti da <code>.env.example</code>) con Client ID e Client Secret della tua app su developer.ticktick.com, poi riavvia il backend.</p>
+        <p className="mt-1 text-sm text-mute">Incolla il tuo token personale di TickTick nelle impostazioni. Bastano pochi passaggi, spiegati lì.</p>
+        <Link to="/settings?sezione=integrazioni" className="mt-3 inline-block rounded-lg bg-accent px-4 py-2 font-medium text-black">Vai alle integrazioni</Link>
       </div>
     );
   return (

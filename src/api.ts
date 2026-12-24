@@ -7,7 +7,7 @@ export function setViewRevision(value:string){viewRevision=value;}
 export async function req<T>(path: string, init?: RequestInit): Promise<T> {
   if(!navigator.onLine && init?.method && !["GET","HEAD"].includes(init.method))throw new Error("Offline. Conserva la bozza e riprova dopo la riconnessione.");
   const old=viewRevision;
-  const guarded=!!old && !!init?.method && !["GET","HEAD"].includes(init.method) && !/^\/(sync|ticktick)\//.test(path);
+  const guarded=!!old && !!init?.method && !["GET","HEAD"].includes(init.method) && !/^\/(sync|ticktick|integrations)\//.test(path);
   const res = await fetch(BASE + path, {
     cache:"no-store",
     headers: { "Content-Type": "application/json", ...(guarded?{"X-Nexus-Revision":old}:{}) },
