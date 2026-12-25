@@ -7,8 +7,8 @@ export type Focus={key:string;title:string;due:string|null;score:number;reasons:
 export type Deadline={kind:string;title:string;due:string;days:number;to:string};
 export type Targets={water:number;move_minutes:number;sleep_minutes:number;steps:number};
 export type HomeInsights={focus:Focus[];deadlines:Deadline[];suggestions:{text:string;to:string}[];targets:Targets};
-export type TrendDay={day:string;tasks:number;workout_minutes:number;sleep_minutes:number|null;sleep_quality:number|null;steps:number|null;weight_grams:number|null;mood:number|null;energy:number|null;water:number|null;move_minutes:number|null;imported:string[]};
-export type Summary=Record<"sleep_minutes"|"sleep_quality"|"water"|"steps"|"move_minutes"|"weight_grams"|"mood"|"energy",number|null>&{tasks:number;workouts:number};
+export type TrendDay={day:string;tasks:number;workout_minutes:number;sleep_minutes:number|null;sleep_quality:number|null;steps:number|null;weight_grams:number|null;mood:number|null;energy:number|null;water:number|null;distance_meters:number|null;flights:number|null;heart_rate:number|null;heart_min:number|null;heart_max:number|null;move_minutes:number|null;imported:string[]};
+export type Summary=Record<"sleep_minutes"|"sleep_quality"|"water"|"steps"|"move_minutes"|"weight_grams"|"distance_meters"|"flights"|"heart_rate"|"heart_min"|"heart_max"|"mood"|"energy",number|null>&{tasks:number;workouts:number};
 export type Trends={first:string;end:string;series:TrendDay[];current:Summary;previous:Summary;habits:{id:number;name:string;planned:number;done:number;rate:number|null}[];targets:Targets;minimum_days:number};
 export const insightsApi={
   home:(day:string)=>req<HomeInsights>(`/insights/home/${day}?zone=${encodeURIComponent(zone())}`),

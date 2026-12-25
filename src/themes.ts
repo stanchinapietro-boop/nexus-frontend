@@ -50,10 +50,21 @@ export function contrast(a:string,b:string){
   const first=luminance(a), second=luminance(b);
   return (Math.max(first,second)+0.05)/(Math.min(first,second)+0.05);
 }
+const mix = (hex: string, target: number, share: number) => [1, 3, 5].map(offset => Math.round(parseInt(hex.slice(offset, offset + 2), 16) * (1 - share) + target * share)).join(" ");
+/** Oggi, pulsanti e grafici seguono il colore scelto. L'arancione di NEXUS conserva le sue tinte originali. */
+function applyAccentShades(id: ThemeId, accent: string) {
+  const style = document.documentElement.style, light = id === "light";
+  const shades: Record<string, string> = accent.toLowerCase() === themes.dark[1] && !light ? {} : {
+    ember: light ? mix(accent, 0, .3) : accent.match(/[0-9a-f]{2}/gi)!.map(part => parseInt(part, 16)).join(" "), flame: mix(accent, 255, .25),
+    "chart-mark": mix(accent, 0, light ? .45 : .1), "hero-glow": `rgb(${mix(accent, 0, .5)})`, "hero-from": `rgb(${mix(accent, 0, .82)})`, "hero-to": `rgb(${mix(accent, 0, .66)})`, "hero-em": `rgb(${mix(accent, 255, .45)})`,
+  };
+  for (const name of ["ember", "flame", "chart-mark", "hero-glow", "hero-from", "hero-to", "hero-em"]) shades[name] ? style.setProperty("--" + name, shades[name]) : style.removeProperty("--" + name);
+}
 export function applyTheme(id: ThemeId, accent: string, colors: Colors = {}) {
   const root = document.documentElement;
   root.dataset.theme = id;
   Object.entries({ ...palette(id), ...colors }).forEach(([key, color]) =>
     root.style.setProperty("--nexus-" + key, channels(color)));
   root.style.setProperty("--accent", channels(accent));
+  applyAccentShades(id, accent);
 }

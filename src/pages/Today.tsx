@@ -7,6 +7,8 @@ import {inDays,insightsApi,type HomeInsights} from "../life";
 import {read,write,type DayPlan} from "../planner";
 import {localDay} from "../schoolAgenda";
 import {useTasks} from "./TodayTasks";
+import HealthSummary from "../HealthSummary";
+import {Count} from "../motion";
 import YearView from "./YearView";
 import "./today.css";
 
@@ -110,7 +112,7 @@ export default function Today(){
     <Link to="/calendar?vista=settimana">Settimana</Link><button type="button" aria-pressed={yearly} onClick={()=>setParams({vista:"anno"})}>{day.slice(0,4)}</button>
     <Link to="/morning" className="td-bell" aria-label="Notifiche del mattino"><BellRing size={16}/></Link></nav>;
   if(yearly)return <div className="td">{tabs}<YearView year={Number(day.slice(0,4))} today={day} run={run}/></div>;
-  if(!data)return <div className="td">{tabs}{error?<p role="alert">{error} <button type="button" className="td-ghost" onClick={()=>load(day)}>Riprova</button></p>:<p role="status">Preparo la tua giornata…</p>}</div>;
+  if(!data)return <div className="td">{tabs}{error?<p role="alert">{error} <button type="button" className="td-ghost" onClick={()=>load(day)}>Riprova</button></p>:<div className="td-skeleton" role="status"><span>Preparo la tua giornata…</span><i/><i/><i/><i/></div>}</div>;
 
   const WATER_GOAL=insights?.targets.water??8,MOVE_GOAL=insights?.targets.move_minutes??30;
   const {log,habits}=data,date=at(day),hour=new Date().getHours();
@@ -133,7 +135,7 @@ export default function Today(){
       <section className="td-card td-hero" aria-label="Oggi">
         <div><h1><span>{date.toLocaleDateString("it-IT",{month:"short"}).replace(".","")}</span> <em>{date.getDate()}</em></h1>
           <p><b>{hour<13?"Buongiorno":hour<18?"Buon pomeriggio":"Buonasera"}.</b> {date.toLocaleDateString("it-IT",{weekday:"long"})}, {goals.length?`${finished} di ${goals.length} fatte`:"giornata libera"}</p></div>
-        <Ring value={share} label={Math.round(share*100)+"% della giornata completato"}><b>{Math.round(share*100)}<small>%</small></b><small>oggi</small></Ring>
+        <Ring value={share} label={Math.round(share*100)+"% della giornata completato"}><b><Count value={Math.round(share*100)}/><small>%</small></b><small>oggi</small></Ring>
         <footer><span>{left} {left===1?"giorno":"giorni"} al {date.getFullYear()+1}</span><div className="td-bar"><i style={{width:doneInYear*100+"%"}}/></div></footer>
       </section>
       <ClearHead day={day} run={run} onSaved={()=>void load(day)}/>
@@ -156,6 +158,7 @@ export default function Today(){
         <ul className="td-list">{insights.focus.slice(0,3).map(row=><li key={row.key}><span>{row.title}<small>{row.reasons.slice(0,3).join(" · ")}</small></span>{!data.priorities.includes(row.key)&&data.priorities.length<3&&<button type="button" className="td-x" disabled={busy==="top"} aria-label={"Metti tra le priorità: "+row.title} onClick={()=>prioritize([...data.priorities,row.key])}><Star size={16}/></button>}</li>)}
           {insights.deadlines.filter(row=>!insights.focus.slice(0,3).some(task=>task.title===row.title&&task.due===row.due)).slice(0,4).map(row=><li key={row.kind+row.title+row.due}><Link to={row.to}>{row.title}<small>{row.kind}</small></Link><span className="td-chip" data-near={row.days<=3||undefined}>{inDays(row.days)}</span></li>)}</ul>
         <p className="td-note">Ordine calcolato da scadenze, priorità, durata e dipendenze.</p></Card>}
+      <HealthSummary log={log} goal={insights?.targets.steps??8000}/>
       <Card icon={Droplet} title="Acqua" className="td-water"><div className="td-count"><div className="td-glass" aria-hidden="true"><i style={{height:Math.min(100,log.water/WATER_GOAL*100)+"%"}}/></div>
         <p><b>{log.water}</b>/{WATER_GOAL}<small>bicchieri</small></p></div>
         <div className="td-step"><button type="button" aria-label="Togli un bicchiere" disabled={!log.water} onClick={()=>track({water:log.water-1})}><Minus size={17}/></button><button type="button" className="plus" aria-label="Aggiungi un bicchiere" disabled={log.water>=30} onClick={()=>track({water:log.water+1})}><Plus size={17}/></button></div></Card>

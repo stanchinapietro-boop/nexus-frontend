@@ -1,13 +1,13 @@
 import {req} from "./api";
 
-export type Log={day:string;water:number;sleep_minutes:number|null;move_minutes:number;mood:number|null;energy:number|null;line:string;sleep_quality:number|null;steps:number|null;weight_grams:number|null;imported:string[]};
+export type Log={day:string;water:number;sleep_minutes:number|null;move_minutes:number;mood:number|null;energy:number|null;line:string;sleep_quality:number|null;steps:number|null;weight_grams:number|null;distance_meters:number|null;flights:number|null;heart_rate:number|null;heart_min:number|null;heart_max:number|null;imported:string[]};
 export type AgendaItem={key:string;kind:"event"|"lesson"|"task"|"workout"|"exam"|"goal"|"ticktick";title:string;to:string;time:string|null;end:string|null;done:boolean;late:boolean;detail:string};
 export type DayHabit={id:number;title:string;kind:string;target:number;unit:string;time:string|null;done:boolean;streak:number;week:boolean[]};
 export type Day={day:string;items:AgendaItem[];habits:DayHabit[];list:{key:string;title:string}[];priorities:string[];log:Log;week:Log[];lines:{day:string;line:string}[]};
 export type Thought={kind:"event"|"task"|"habit";title:string;day:string|null;time:string|null;end:string|null;days:number[]};
 export type Year={year:number;days:Log[];word:string;scores:Record<string,number>};
 export type Device={id:number;name:string;created_at:string;endpoint:string};
-export type MorningSettings={enabled:boolean;each:boolean;timezone:string;public_key:string;alarm_ready:boolean;last_day:string|null;devices:Device[]};
+export type MorningSettings={enabled:boolean;each:boolean;timezone:string;public_key:string;alarm_ready:boolean;last_day:string|null;health_ready:boolean;health_at:string|null;devices:Device[]};
 
 export const zone=()=>Intl.DateTimeFormat().resolvedOptions().timeZone||"Europe/Rome";
 const send=<T,>(path:string,method:string,body?:unknown)=>req<T>(path,{method,body:body===undefined?undefined:JSON.stringify(body)});
@@ -26,6 +26,7 @@ export const morningApi={
   read:()=>req<MorningSettings>("/morning"),
   save:(value:Pick<MorningSettings,"enabled"|"each"|"timezone">)=>send<void>("/morning","PUT",value),
   token:()=>send<{token:string}>("/morning/token","POST"),
+  healthToken:()=>send<{token:string}>("/morning/token/health","POST"),
   test:()=>send<{sent:number;title:string;body:string}>("/morning/test","POST"),
   addDevice:(sub:PushSubscription)=>{const {endpoint,keys}=sub.toJSON();return send("/morning/devices","POST",{endpoint,keys:{p256dh:keys?.p256dh,auth:keys?.auth},name:deviceName()});},
   removeDevice:(id:number)=>send<void>("/morning/devices/"+id,"DELETE"),

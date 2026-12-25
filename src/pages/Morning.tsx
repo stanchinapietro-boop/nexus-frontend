@@ -1,16 +1,13 @@
 import {useCallback,useEffect,useState,type ReactNode} from "react";
 import {Link} from "react-router-dom";
-import {AlarmClock,BellRing,Check,Copy,HeartPulse,Send,Smartphone,Trash2} from "lucide-react";
+import {AlarmClock,BellRing,Check,Send,Smartphone,Trash2} from "lucide-react";
 import {currentSubscription,enablePush,isInstalled,isIOS,morningApi,pushSupported,zone,type MorningSettings} from "../daily";
 import Schedules from "../Schedules";
+import HealthConnect,{CopyRow} from "../HealthConnect";
 import "./today.css";
 
 function Step({number,title,done,children}:{number:number;title:string;done:boolean;children:ReactNode}){
   return <section className="td-card td-stage" data-done={done||undefined}><header><i aria-hidden="true">{done?<Check size={14} strokeWidth={3}/>:number}</i><h2>{title}</h2>{done&&<small>fatto</small>}</header>{children}</section>;
-}
-function CopyRow({label,value}:{label:string;value:string}){
-  const [state,setState]=useState("Copia");
-  return <div className="td-copy"><span><small>{label}</small><code>{value}</code></span><button type="button" className="td-ghost" aria-label={"Copia "+label} onClick={()=>navigator.clipboard.writeText(value).then(()=>setState("Copiato"),()=>setState("Tieni premuto sul testo"))}><Copy size={14}/> {state}</button></div>;
 }
 export default function Morning(){
   const [data,setData]=useState<MorningSettings|null>(null),[endpoint,setEndpoint]=useState<string|null>(null);
@@ -37,9 +34,7 @@ export default function Morning(){
         <button type="button" className="td-ghost" onClick={()=>setToken("")}>Ho finito</button></>
       :<><p>{data.alarm_ready?"Codice già creato. Uno nuovo disattiva il precedente e va incollato di nuovo in Comandi Rapidi.":"L’app Comandi Rapidi dell’iPhone avvisa NEXUS quando spegni la sveglia. Si prepara una volta sola."}</p><button type="button" className={data.alarm_ready?"td-ghost":"td-go"} disabled={busy} onClick={()=>act(async()=>{setToken((await morningApi.token()).token);})}>{data.alarm_ready?"Crea un nuovo codice":"Crea il codice della sveglia"}</button></>}
       {data.last_day&&<p className="td-note">Ultimo buongiorno: {new Date(data.last_day+"T12:00").toLocaleDateString("it-IT",{weekday:"long",day:"numeric",month:"long"})}.</p>}</Step>
-    <section id="salute" className="td-card td-stage" aria-label="Apple Salute"><header><i aria-hidden="true"><HeartPulse size={14}/></i><h2>Apple Salute (facoltativo)</h2></header>
-      <p>Un’app web non può leggere Salute da sola. Comandi Rapidi può inviare passi, sonno, movimento e peso a NEXUS una volta al giorno. I valori che scrivi a mano non vengono sostituiti.</p>
-      <details><summary>Come si prepara</summary><CopyRow label="URL Salute" value={location.origin+"/api/morning/health"}/><ol className="td-how"><li>Usa la stessa intestazione <code>Authorization</code> della sveglia. Se non l’hai più, crea un nuovo codice al punto 3.</li><li>In Comandi Rapidi crea un’automazione <b>Ora del giorno</b> e aggiungi <b>Trova campioni di salute</b>, per esempio i passi di oggi, poi <b>Calcola statistiche</b> con <b>Somma</b>.</li><li>Aggiungi <b>Ottieni contenuti di URL</b> con l’URL qui sopra, metodo <b>POST</b>, corpo <b>JSON</b>.</li><li>Nel JSON inserisci solo i campi che hai, come numeri: <code>steps</code>, <code>sleep_minutes</code>, <code>move_minutes</code>, <code>weight_kg</code>.</li></ol></details></section>
+    <HealthConnect data={data}/>
     <Schedules/>
     <Step number={4} title="Prova e preferenze" done={false}><button type="button" className="td-go" disabled={busy||!data.devices.length} onClick={()=>act(async()=>{const result=await morningApi.test();return result.sent?"Prova inviata: "+result.title:"Nessun dispositivo raggiunto. Riattiva le notifiche al punto 2.";})}><Send size={15}/> Manda una prova adesso</button>
       <label className="td-switch"><input type="checkbox" role="switch" checked={data.enabled} disabled={busy} onChange={event=>change({enabled:event.target.checked})}/> Buongiorno attivo</label>

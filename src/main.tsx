@@ -6,6 +6,7 @@ import { AuthGate } from "./auth";
 import "./index.css";
 import "./appearance.css";
 import "./shell.css";
+import "./design.css";
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>

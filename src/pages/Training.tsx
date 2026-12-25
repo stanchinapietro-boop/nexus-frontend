@@ -11,6 +11,7 @@ import VolleyActions from "./VolleyActions";
 import VolleyAnalysis from "./VolleyAnalysis";
 import VolleyCourt from "./VolleyCourt";
 import {Wellbeing} from "./Trends";
+import {HealthToday} from "../HealthSummary";
 import {ModuleCard,ModuleCards} from "../ModuleCards";
 import {isVolleySession,TrainingWeek} from "../TrainingWeek";
 
@@ -88,6 +89,7 @@ export default function Training({ volley }: { volley: boolean }) {
       <Link to="/volley">Volley</Link></div></nav>}
     {volley && <Link className="text-accent" to="/health">Tutti gli sport</Link>}
     {error && <p role="alert">{error} <button className={btn} onClick={() => setReload(n => n+1)}>Ricarica storico</button></p>}
+    {!volley&&view==="log"&&<HealthToday day={today}/>}
     {view==="benessere"?<Wellbeing/>:<ModuleCards key={volley?"volley":"health"} group={volley?"volley":"health"}>
     {volley && metricsAvailable && <ModuleCard id="metrics" title="Rendimento tecnico" wide><VolleyAnalysis end={today} revision={analysisRevision}/></ModuleCard>}
     {volley && <ModuleCard id="court" title="Schema tattico" wide><VolleyCourt/></ModuleCard>}
