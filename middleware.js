@@ -24,6 +24,8 @@ export async function proxyPreview(request, host, tokenForRequest, send = fetch)
     for (const name of ["content-type", "accept", "x-nexus-revision"]) {
       if (request.headers.has(name)) headers.set(name, request.headers.get(name));
     }
+    // Shortcuts on the phone have no session: their token is forwarded to these two routes only.
+    if (["/api/morning/alarm", "/api/morning/health"].includes(incoming.pathname) && request.headers.has("authorization")) headers.set("authorization", request.headers.get("authorization"));
     const session = request.headers.get("cookie")?.split(";").map(v => v.trim()).find(v => v.startsWith("nexus_session="));
     if (session) headers.set("cookie", session);
     const response = await send("https://" + host + incoming.pathname + incoming.search, {

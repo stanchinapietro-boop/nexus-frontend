@@ -12,7 +12,10 @@ export default function CloudSync({children}:{children:ReactNode}){
  const [epoch,refresh]=useState(0),[notice,message]=useState(""),[pending,setPending]=useState(false);
  const retryCheck = useRef<() => void>(() => {});
  const observed=useRef<State|null>(null), interacted=useRef(false), path=useLocation();
- useEffect(()=>{interacted.current=false;setPending(false);const s=observed.current;if(s?.workspace)setViewRevision(s.workspace+"/"+s.revision);},[path.key]);
+ useEffect(()=>{interacted.current=false;setPending(false);const s=observed.current;
+  // Una scrittura appena confermata può essere più recente dell'ultimo controllo: non va riportata indietro.
+  const [workspace,revision]=viewRevision.split("/");
+  if(s?.workspace&&(workspace!==s.workspace||s.revision>Number(revision)))setViewRevision(s.workspace+"/"+s.revision);},[path.key]);
  useEffect(()=>{
   let live=true,seq=0;
   const queued: Partial<Prefs>[] = [];

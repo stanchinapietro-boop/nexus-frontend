@@ -15,6 +15,15 @@ test("Preview only forwards the application session and server identity", async 
   assert.deepEqual(await result.json(), {status:"ok"});
   assert.match(result.headers.get("set-cookie"), /HttpOnly/);
 });
+test("Forwards the alarm token to the alarm route only", async () => {
+  for (const [path, expected] of [["morning/alarm", "Bearer alarm"], ["health", null]]) {
+    const call = new Request("https://frontend.example/api/" + path, {method:"POST",headers:{authorization:"Bearer alarm"}});
+    await proxyPreview(call, host, async () => "test", async (_, init) => {
+      assert.equal(init.headers.get("authorization"), expected);
+      return Response.json({});
+    });
+  }
+});
 test("Declines other destinations, cross-origin writes and unexpected redirects", async () => {
   assert.equal((await proxyPreview(request, "example.com", () => assert.fail())).status, 503);
   const write = new Request(request.url,{method:"POST",headers:{origin:"https://other.example"}});

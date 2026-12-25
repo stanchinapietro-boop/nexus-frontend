@@ -5,6 +5,7 @@ import { eur, req } from "../api";
 import { displayDay, usePrefs } from "../prefs";
 import { btn, field } from "../planner";
 import {ModuleCards,ModuleCard} from "../ModuleCards";
+import Productivity from "./Trends";
 
 const measures = [
   { key: "notes", title: "Note create", module: "Second Brain", path: "/knowledge", icon: BookOpen },
@@ -57,7 +58,9 @@ export default function Analytics() {
   },[end,days,zone,attempt]);
   return <section className="mx-auto max-w-[920px] space-y-5">
     <header className="nexus-report-header"><span className="command-date">Numeri e andamento</span><h1 className="text-3xl font-semibold">Analytics</h1>
-      <p className="mt-2 text-mute">Confronta i record del periodo con quelli dei giorni precedenti.</p></header>
+      <p className="mt-2 text-mute">Attività, abitudini e benessere nel tempo, poi il confronto fra i moduli.</p></header>
+    <Productivity/>
+    <h2 className="pt-2 text-xl font-semibold">Confronto fra moduli</h2>
     <div className="grid gap-3 sm:grid-cols-3">
       <label>Intervallo<select aria-label="Intervallo" className={field} value={days} onChange={e=>setDays(e.target.value)}>
         {[7,30,90].map(d=><option key={d} value={d}>{d} giorni</option>)}</select></label>

@@ -18,13 +18,15 @@ export default defineConfig({
         theme_color: "#0f0f10",
         background_color: "#0f0f10",
         display: "standalone",
-        start_url: "/",
+        id: "/",
+        start_url: "/today",
+        orientation: "portrait",
         icons: [
           { src: "pwa-192.png", sizes: "192x192", type: "image/png" },
           { src: "pwa-512.png", sizes: "512x512", type: "image/png", purpose: "any maskable" },
         ],
       },
-      workbox: { navigateFallbackDenylist: [/^\/api/] },
+      workbox: { importScripts: ["push-sw.js"], navigateFallbackDenylist: [/^\/api/] },
     }),
   ],
   // host: true = raggiungibile dalla LAN (iPhone). Il proxy evita problemi di CORS.

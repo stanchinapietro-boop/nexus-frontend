@@ -11,6 +11,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import Integrations from "../Integrations";
 import { api } from "../api";
 import { logout } from "../auth";
+import AccountSecurity from "../AccountSecurity";
 import { DashboardControls } from "../DashboardLayout";
 import { getClockOptions, getDateOptions, prefsSaved, setPrefs, usePrefs, validZone } from "../prefs";
 
@@ -26,7 +27,7 @@ const searchTerms: Record<string,string> = {
   "Dashboard":"widget layout griglia libreria",
   "Configurazione personale":"esporta importa backup ripristina json",
   "Integrazioni":"ticktick attività collega applicazioni app gmail email posta google calendar outlook apple icloud yahoo todoist trello notion github rss calendario token", "Notifiche":"badge silenzioso orario",
-  "Dati e connessione":"api note esportazione", "Sessione":"logout esci",
+  "Dati e connessione":"api note esportazione", "Sessione":"logout esci", "Accesso":"password account sicurezza recupero codice",
 };
 const SearchContext=createContext({query:"",section:""});
 function matches(title:string, {query,section}:{query:string;section:string}) {
@@ -161,6 +162,7 @@ export default function SettingsPage() {
       {exportState === "error" && <p role="alert" className="text-amber-300">Impossibile esportare le note. Riprova quando l’API è raggiungibile.</p>}
       {exportState === "done" && <p role="status">Download delle note avviato.</p>}
     </Panel>
+    <Panel title="Accesso"><AccountSecurity/></Panel>
     <Panel title="Sessione"><button className={button} onClick={logout}>Esci da NEXUS</button></Panel>
   </div></SearchContext.Provider>;
 }

@@ -2,11 +2,17 @@ import {useEffect,useRef} from "react";
 import {Link,NavLink,useLocation} from "react-router-dom";
 import {Ellipsis,ListFilter,X} from "lucide-react";
 import type {NavItem} from "./nav";
+import {usePrefs} from "./prefs";
+
+const starter=["/today","/calendar","/ai","/knowledge"];
 
 export default function MobileNavigation({items}:{items:NavItem[]}){
   const {pathname}=useLocation();
   const sheet=useRef<HTMLDialogElement>(null);
-  const dock=items.slice(0,4);
+  const {navOrder}=usePrefs();
+  // Finché il menu non è personalizzato, il dock mostra le sezioni di ogni giorno.
+  const daily=starter.flatMap(path=>items.filter(item=>item.path===path));
+  const dock=navOrder.length||daily.length<4?items.slice(0,4):daily;
   const active=(path:string)=>pathname===path || (path!=="/" && pathname.startsWith(path+"/"));
   const position=dock.findIndex(item=>active(item.path));
   useEffect(()=>{

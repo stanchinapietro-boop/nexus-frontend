@@ -3,6 +3,7 @@ import { Link,useSearchParams } from "react-router-dom";
 import {lifeApi} from "../lifeResources";
 import {events, projects} from "../coreRecords";
 import { academic, api, type Note } from "../api";
+import Documents from "./Documents";
 
 type Draft = { id?: number; title: string; content: string };
 const field = "mt-1 w-full rounded-lg border border-line bg-ink px-3 py-2 text-base";
@@ -32,6 +33,13 @@ function linkedContent(content:string,names:Map<number,string>) {
   return [...nodes,content.slice(last)];
 }
 export default function Knowledge() {
+  const [params] = useSearchParams();
+  const files = params.get("vista") === "documenti";
+  return <div className="mx-auto max-w-3xl space-y-4"><nav aria-label="Sezioni Second Brain" className="module-section-nav"><div className="section-segments">
+    <Link to="/knowledge" aria-current={files ? undefined : "true"}>Note</Link><Link to="/knowledge?vista=documenti" aria-current={files ? "true" : undefined}>Documenti</Link></div></nav>
+    {files ? <><h1 className="text-3xl font-semibold">Documenti</h1><Documents/></> : <Notes/>}</div>;
+}
+function Notes() {
   const [params, setParams] = useSearchParams();
   const selectedId = params.get("nota");
   const [notes, setNotes] = useState<Note[]>([]);

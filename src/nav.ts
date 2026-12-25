@@ -1,11 +1,12 @@
 import {
   Activity, BarChart3, Bell, BookOpen, CalendarDays, FolderKanban, GraduationCap,
-  Home, Inbox, LayoutDashboard, ListChecks, Search, Settings, Sparkles, Target, Wallet,
+  Home, Inbox, Sun, LayoutDashboard, ListChecks, Search, Settings, Sparkles, Target, Wallet,
   Waypoints, Workflow, Star, type LucideIcon,
 } from "lucide-react";
 
 export type NavItem = { path: string; label: string; icon: LucideIcon; ready: boolean };
 export const NAV: NavItem[] = [
+  { path: "/today", label: "Oggi", icon: Sun, ready: true },
   { path: "/dashboard", label: "Dashboard", icon: LayoutDashboard, ready: true },
   { path: "/", label: "Command Center", icon: Home, ready: true },
   { path: "/life", label: "Life Planner", icon: Waypoints, ready: true },
@@ -43,7 +44,8 @@ export function decodeNavigation(input:unknown):Navigation {
   return result;
 }
 export function orderedNav(order: string[], config:Navigation={}): NavItem[] {
-  const paths = new Set([...order, ...NAV.map(item => item.path)]);
+  // Gli ordini salvati prima di Oggi non lo contengono: resta comunque la prima voce.
+  const paths = new Set([...(order.includes("/today") ? [] : ["/today"]), ...order, ...NAV.map(item => item.path)]);
   return Array.from(paths).flatMap(path => {
     const item = NAV.find(module => module.path === path);
     if(!item)return [];

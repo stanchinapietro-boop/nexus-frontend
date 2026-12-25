@@ -173,7 +173,7 @@ function decodeFlat(value: unknown): FlatPrefs {
     badges: data.badges !== false,
     quietFrom: validTime(data.quietFrom) ? data.quietFrom : "",
     quietTo: validTime(data.quietTo) ? data.quietTo : "",
-    accent: typeof data.accent === "string" && /^#[\da-f]{6}$/i.test(data.accent) ? data.accent : defaults.accent,
+    accent: typeof data.accent === "string" && /^#[\da-f]{6}$/i.test(data.accent) && !(data.accent === "#64d8e6" && data.theme === "dark") ? data.accent : defaults.accent,
     hiddenTabs: strings(data.hiddenTabs), hiddenWidgets: strings(data.hiddenWidgets),
     compactSidebar: data.compactSidebar === true, favoritePaths: strings(data.favoritePaths),
     navOrder: strings(data.navOrder), recentCommands: strings(data.recentCommands),

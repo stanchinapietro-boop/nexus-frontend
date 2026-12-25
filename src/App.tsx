@@ -1,7 +1,7 @@
 import CloudSync from "./CloudSync";
 import PageLayout from "./PageLayout";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
-import { Link, NavLink, Route, Routes, useLocation } from "react-router-dom";
+import { Link, NavLink, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import { Bell, Contrast, Hexagon, Settings2, ListFilter, LogOut, PanelLeftClose, PanelLeftOpen, Plus, Search } from "lucide-react";
 import { logout } from "./auth";
 import { NAV, orderedNav, type NavItem } from "./nav";
@@ -14,6 +14,9 @@ import { NotificationBadge } from "./notifications";
 import Dashboard from "./pages/Dashboard";
 import MenuPage from "./pages/MenuPage";
 import Soon from "./pages/Soon";
+const Today = lazy(() => import("./pages/Today"));
+const Assistant = lazy(() => import("./pages/Assistant"));
+const Morning = lazy(() => import("./pages/Morning"));
 const NeuralMap = lazy(() => import("./pages/NeuralMap"));
 const Analytics = lazy(() => import("./pages/Analytics"));
 const Automations = lazy(() => import("./pages/Automations"));
@@ -65,6 +68,12 @@ export default function App() {
   const [palette, setPalette] = useState(false);
   const [layoutTools,setLayoutTools] = useState<HTMLSpanElement|null>(null);
   const { pathname } = useLocation();
+  const navigate = useNavigate();
+  useEffect(() => {
+    const open = (event: MessageEvent) => { if (event.data?.type === "nexus:open" && /^\/(?!\/)/.test(event.data.path)) navigate(event.data.path); };
+    navigator.serviceWorker?.addEventListener("message", open);
+    return () => navigator.serviceWorker?.removeEventListener("message", open);
+  }, [navigate]);
   const active = all.find(item => item.path === pathname || (item.path !== "/" && pathname.startsWith(item.path + "/")));
   const scroller=useRef<HTMLElement>(null);
   const previous=useRef(pathname);
@@ -107,7 +116,7 @@ export default function App() {
     </aside>
     <div className="flex min-w-0 flex-1 flex-col">
       <header className="shell-top">
-        <span className="shell-crumb"><span>NEXUS / </span><b>{active?.label ?? (pathname === "/menu" ? "Menu" : "NEXUS LIFE OS")}</b></span>
+        <span className="shell-crumb"><span>NEXUS / </span><b>{active?.label ?? (pathname === "/menu" ? "Menu" : pathname === "/morning" ? "Buongiorno" : "NEXUS LIFE OS")}</b></span>
         <button className="shell-search" onClick={() => setPalette(true)} aria-label="Cerca e apri comandi rapidi" title="Comandi rapidi (Ctrl/⌘ K)"><Search size={16}/><span>Cerca ovunque…</span><kbd>Ctrl K</kbd></button>
         <ShellClock/><span id="shell-sync"/>
         <NavLink to="/notifications" title="Notifiche" aria-label="Notifiche" className="shell-action"><Bell size={16}/><NotificationBadge /></NavLink>
@@ -121,12 +130,14 @@ export default function App() {
       <main ref={scroller} className="shell-main min-h-0 min-w-0 flex-1 overflow-y-auto">
         <div className="shell-page-content"><CloudSync><PageLayout toolbar={layoutTools}><Suspense fallback={<p className="module-loading" role="status">Caricamento sezione…</p>}><Routes>
           <Route path="/" element={<Dashboard />} />
+          <Route path="/today" element={<Today />} />
+          <Route path="/morning" element={<Morning />} />
           <Route path="/dashboard" element={<Dashboard workspaceView/>}/>
           <Route path="/life/*" element={<Planner />} />
           <Route path="/finance/*" element={<Finance />} />
           <Route path="/academic" element={<Academic />} />
           <Route path="/tasks" element={<Tasks />} />
-          <Route path="/ai" element={<Planner assistant />} />
+          <Route path="/ai" element={<Assistant />} />
           <Route path="/automations" element={<Automations />} />
           <Route path="/projects" element={<Projects />} />
           <Route path="/health" element={<Training key="health" volley={false}/>} />

@@ -10,6 +10,7 @@ import VolleyMetrics from "./VolleyMetrics";
 import VolleyActions from "./VolleyActions";
 import VolleyAnalysis from "./VolleyAnalysis";
 import VolleyCourt from "./VolleyCourt";
+import {Wellbeing} from "./Trends";
 import {ModuleCard,ModuleCards} from "../ModuleCards";
 import {isVolleySession,TrainingWeek} from "../TrainingWeek";
 
@@ -22,7 +23,7 @@ export default function Training({ volley }: { volley: boolean }) {
   const [params,setParams] = useSearchParams();
   const selected = params.get("allenamento");
   const requested=params.get("vista");
-  const view=!volley && (requested==="schede"||requested==="storico")?requested:"log";
+  const view=!volley && (requested==="schede"||requested==="storico"||requested==="benessere")?requested:"log";
   const templateId=volley?null:params.get("modello");
   const loadedTemplate=useRef<string|null>(null);
   const [period,setPeriod] = useState("all");
@@ -80,13 +81,14 @@ export default function Training({ volley }: { volley: boolean }) {
         {label:"Completati",value:visible?.filter(row=>row.completed).length??null}]}/>
     {!volley && <nav aria-label="Sezioni Health" className="module-section-nav"><div className="section-segments">
       <Link to="/health" aria-current={view==="log"?"true":undefined}>Oggi</Link>
-      <Link to="/health?vista=storico" aria-current={view!=="log"?"true":undefined}>Allenamenti</Link></div>
-      <div className="section-pills">{(view==="log"?[["log","Log"]]:[["storico","Storico"],["schede","Schede"]]).map(([id,label])=>
+      <Link to="/health?vista=benessere" aria-current={view==="benessere"?"true":undefined}>Benessere</Link>
+      <Link to="/health?vista=storico" aria-current={view==="storico"||view==="schede"?"true":undefined}>Allenamenti</Link></div>
+      <div className="section-pills">{(view==="log"||view==="benessere"?[["log","Log"]]:[["storico","Storico"],["schede","Schede"]]).map(([id,label])=>
         <Link key={id} to={id==="log"?"/health":"/health?vista="+id} aria-current={view===id?"page":undefined}>{label}</Link>)}
       <Link to="/volley">Volley</Link></div></nav>}
     {volley && <Link className="text-accent" to="/health">Tutti gli sport</Link>}
     {error && <p role="alert">{error} <button className={btn} onClick={() => setReload(n => n+1)}>Ricarica storico</button></p>}
-    <ModuleCards key={volley?"volley":"health"} group={volley?"volley":"health"}>
+    {view==="benessere"?<Wellbeing/>:<ModuleCards key={volley?"volley":"health"} group={volley?"volley":"health"}>
     {volley && metricsAvailable && <ModuleCard id="metrics" title="Rendimento tecnico" wide><VolleyAnalysis end={today} revision={analysisRevision}/></ModuleCard>}
     {volley && <ModuleCard id="court" title="Schema tattico" wide><VolleyCourt/></ModuleCard>}
     {rows && <ModuleCard id="weekly" title="Riepilogo settimanale" filtered={view!=="log"}><TrainingWeek rows={rows} today={today} volley={volley}/></ModuleCard>}
@@ -145,6 +147,6 @@ export default function Training({ volley }: { volley: boolean }) {
         {volley && metricsAvailable && metricsWorkout === row.id && <><VolleyMetrics workoutId={row.id} actionRevision={actionRevision} onSaved={()=>refreshAnalysis(n=>n+1)}/>
           {actionsAvailable && <VolleyActions workoutId={row.id} onSaved={()=>{refreshActions(n=>n+1);refreshAnalysis(n=>n+1);}}/>}</>}
       </article>)}
-    </section></ModuleCard></ModuleCards>
+    </section></ModuleCard></ModuleCards>}
   </div>;
 }

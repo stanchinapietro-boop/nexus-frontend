@@ -1,6 +1,6 @@
 // Palette values apply to the same semantic tokens across all modules.
 export const themes = {
-  dark: ["NEXUS Default", "#64d8e6", "#090b0e", "#101318", "#171b21", "#24272c"],
+  dark: ["NEXUS Default", "#ff8a3d", "#0f0f10", "#171719", "#1f1f22", "#2d2d31"],
   midnight: ["Midnight", "#91b8ff", "#090d1b", "#11192e", "#1b2742", "#354263"],
   aurora: ["Aurora", "#83e5f0", "#101128", "#191a34", "#2b2547", "#524569"],
   cyberpunk: ["Cyberpunk", "#f599e8", "#160c1d", "#26122e", "#361e40", "#55345e"],
